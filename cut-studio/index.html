@@ -489,6 +489,124 @@
   .hint { font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
   .hint.warn { color: #b99a63; }
 
+  /* ---- CapCut-style voiceover ---- */
+  .sheet.rec-wide { max-height: 58dvh; }
+  .rec-mute-row {
+    display: flex; align-items: center; gap: 8px; margin: 2px 0 6px;
+  }
+  .rec-mute-lbl { flex: 1; min-width: 0; font-size: 11.5px; color: var(--sub); }
+  .rec-mute-lbl b { color: var(--text); font-weight: 600; }
+  .rec-toggle {
+    position: relative; width: 44px; height: 26px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14); border: 1px solid var(--hairline-strong);
+    padding: 0; flex: none; cursor: pointer; transition: background .16s, border-color .16s;
+  }
+  .rec-toggle::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 20px; height: 20px; border-radius: 999px; background: #fff;
+    transition: transform .16s, background .16s;
+  }
+  .rec-toggle.on { background: var(--accent); border-color: var(--accent); }
+  .rec-toggle.on::after { transform: translateX(18px); background: #051314; }
+  .rec-center { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 2px 0 4px; }
+  .rec-mic-btn {
+    position: relative; width: 78px; height: 78px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: radial-gradient(circle at 50% 36%, #262b37 0%, #13151c 72%);
+    color: var(--text); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); transition: transform .12s, border-color .12s;
+  }
+  .rec-mic-btn svg { width: 30px; height: 30px; pointer-events: none; }
+  .rec-mic-btn:active { transform: scale(0.96); }
+  .rec-mic-btn.pending { opacity: 0.55; }
+  .rec-mic-btn.recording {
+    border-color: rgba(255, 91, 110, 0.75); color: #ffd7dc;
+    box-shadow: 0 0 0 6px rgba(255, 91, 110, 0.12), 0 10px 26px rgba(0, 0, 0, 0.5);
+  }
+  .rec-mic-btn.recording::before {
+    content: ""; position: absolute; inset: -8px; border-radius: 999px;
+    border: 1px solid rgba(255, 91, 110, 0.45); animation: recHalo 1.3s ease-out infinite;
+  }
+  @keyframes recHalo { 0% { transform: scale(0.92); opacity: 0.75; } 100% { transform: scale(1.22); opacity: 0; } }
+  .rec-mic-hint { font-size: 11.5px; color: var(--sub); font-weight: 600; text-align: center; }
+  .rec-time-big {
+    font-family: "JetBrains Mono", monospace; font-size: 22px; line-height: 1;
+    letter-spacing: 0.02em; color: #ffd7dc;
+  }
+  .rec-file-row { display: flex; justify-content: center; margin-top: 8px; }
+  .rec-countdown {
+    position: absolute; inset: 0; z-index: 96; line-height: 1.3;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: rgba(6, 7, 9, 0.6);
+    backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+  }
+  .rec-countdown[hidden] { display: none; }
+  .rec-count-num {
+    font-family: "JetBrains Mono", monospace; font-size: 64px; font-weight: 700;
+    line-height: 1; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.7);
+    animation: recCountPop .45s ease-out;
+  }
+  @keyframes recCountPop { from { transform: scale(1.14); opacity: 0.15; } to { transform: scale(1); opacity: 1; } }
+  .rec-count-cap { font-size: 11.5px; color: var(--sub); font-weight: 600; white-space: nowrap; }
+  .rec-count-cancel {
+    background: rgba(21, 23, 30, 0.92); border: 1px solid var(--hairline-strong);
+    color: var(--text); border-radius: 999px; height: 34px; padding: 0 18px;
+    font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer;
+  }
+  .rec-badge {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 11;
+    display: none; align-items: center; gap: 7px;
+    background: rgba(12, 13, 18, 0.84); border: 1px solid rgba(255, 91, 110, 0.5);
+    border-radius: 999px; padding: 5px 11px;
+    font-family: "JetBrains Mono", monospace; font-size: 11px; color: #ffd7dc; white-space: nowrap;
+  }
+  .rec-badge.on { display: flex; }
+  .rec-badge i { width: 7px; height: 7px; border-radius: 999px; background: var(--danger); animation: recPulse 1s infinite; }
+  .rec-live-block {
+    position: absolute; top: 1px; height: 20px; border-radius: 6px;
+    background: rgba(245, 183, 73, 0.12); border: 1px solid rgba(245, 183, 73, 0.7);
+    overflow: hidden; pointer-events: none; z-index: 9;
+  }
+  .rec-live-block::after {
+    content: ""; position: absolute; right: 0; top: 0; bottom: 0;
+    width: 2px; background: rgba(255, 255, 255, 0.9);
+  }
+  .rec-live-canvas { display: block; width: 100%; height: 100%; }
+  .rec-sheet-wave {
+    display: block; width: 100%; height: 30px; margin: 4px 0 2px;
+    border-radius: 9px; background: rgba(245, 183, 73, 0.08);
+    border: 1px solid rgba(245, 183, 73, 0.24);
+  }
+  .rec-review-wave {
+    position: relative; height: 34px; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--hairline);
+    overflow: hidden; margin-bottom: 6px;
+  }
+  .rec-review-wave canvas { display: block; width: 100%; height: 100%; }
+  .rec-review-actions { display: flex; gap: 8px; margin-top: 7px; }
+  .rec-review-actions .seg-chip { flex: 1 1 0; justify-content: center; }
+  .rec-eff-lbl { font-size: 11px; color: var(--sub); margin: 4px 0 4px; }
+  .rec-eff-chips .seg-chip { height: 30px; padding: 0 9px; font-size: 11px; }
+  @media (max-width: 879px) {
+    /* compact floating control while dubbing, so the timeline stays visible */
+    .sheet.rec-float { padding: 0 12px 8px; }
+    .sheet.rec-float .rec-mic-btn { width: 56px; height: 56px; }
+    .sheet.rec-float .rec-mic-btn svg { width: 21px; height: 21px; }
+    .sheet.rec-float .rec-time-big { font-size: 16px; }
+    .sheet.rec-float .rec-sheet-wave { height: 24px; margin: 2px 0 0; }
+    .sheet.rec-float .rec-mic-hint { font-size: 10.5px; }
+    .sheet.rec-float .rec-mute-row { margin: 0 0 1px; }
+    .sheet.rec-float .rec-mute-lbl { font-size: 10.5px; }
+    .sheet.rec-float .rec-toggle { width: 38px; height: 22px; }
+    .sheet.rec-float .rec-toggle::after { width: 16px; height: 16px; }
+    .sheet.rec-float .rec-toggle.on::after { transform: translateX(16px); }
+    .sheet.rec-float .rec-center { gap: 3px; padding: 0; }
+    .sheet.rec-float .sheet-head { padding-bottom: 3px; }
+  }
+  .rec-confirm { background: var(--accent); border-color: var(--accent); color: #051314; font-weight: 800; }
+  .rec-confirm svg { color: #051314; }
+
   /* ---- Dock ---- */
   .dock-island {
     flex: none; padding: 5px 6px;
@@ -578,7 +696,13 @@
     <section class="island stage-island" id="stage">
       <div class="canvas-frame" id="canvasFrame">
         <canvas id="previewCanvas" width="540" height="960"></canvas>
+        <div class="rec-countdown" id="recCountdown" hidden>
+          <div class="rec-count-num" id="recCountNum">3</div>
+          <div class="rec-count-cap">곧 녹음이 시작돼요</div>
+          <button type="button" class="rec-count-cancel" id="recCountCancel">취소</button>
+        </div>
       </div>
+      <div class="rec-badge" id="recBadge"><i></i><span id="recBadgeTime">00:00.0</span></div>
       <div class="empty-overlay" id="emptyOverlay">
         <div class="empty-art">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -816,7 +940,8 @@ const ICONS = {
   check: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>`,
   play: `<svg id="playIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6,4 19,12 6,20" fill="currentColor" fill-opacity="0.25"/></svg>`,
   pause: `<svg id="playIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" fill-opacity="0.25"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" fill-opacity="0.25"/></svg>`,
-  x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`
+  x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  stop: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" fill-opacity="0.9"/></svg>`
 };
 
 const RATIOS = [
@@ -1243,7 +1368,7 @@ async function seekGlobal(t, fromScroll = false) {
 
 let scrollQueued = false;
 tlViewport.addEventListener('scroll', () => {
-  if (programmaticScroll || isPlaying) return;
+  if (programmaticScroll || isPlaying || recBusy()) return;
   const max = contentWidth();
   if (tlViewport.scrollLeft > max + 1) {
     tlViewport.scrollLeft = max;
@@ -1578,20 +1703,23 @@ function applyPlayState(t) {
     /* a clip whose audio is voice-changed plays its processed buffer through
        Web Audio, so mute the element (iOS ignores volume) to avoid hearing it twice */
     const effectAudio = normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf;
+    /* while dubbing, the project's own sound is muted so the speaker does not
+       bleed into the microphone (프로젝트 음소거) */
+    const recMute = rec.phase === 'recording' && rec.muteProject;
     if (!playingClipIds.has(c.id)) {
       playingClipIds.add(c.id);
       try {
         v.currentTime = n.localTime;
         v.playbackRate = c.speed;
-        v.muted = effectAudio;
-        v.volume = clamp(c.volume, 0, 1);
+        v.muted = effectAudio || recMute;
+        v.volume = recMute ? 0 : clamp(c.volume, 0, 1);
         v.play().catch(() => {});
       } catch {}
     } else if (v.paused) {
       try {
         v.playbackRate = c.speed;
-        v.muted = effectAudio;
-        v.volume = clamp(c.volume, 0, 1);
+        v.muted = effectAudio || recMute;
+        v.volume = recMute ? 0 : clamp(c.volume, 0, 1);
         v.play().catch(() => {});
       } catch {}
     }
@@ -1600,10 +1728,11 @@ function applyPlayState(t) {
 
 /* iOS will only let a video element play unmuted after it has already played
    inside a user gesture. Prime every clip while the play tap is still live. */
-function primeVideosForPlayback() {
+function primeVideosForPlayback(force = false) {
   clips.forEach((c) => {
     const v = c.video;
-    if (!v || v._cutPrimed) return;
+    if (!v) return;
+    if (v._cutPrimed && !force) return;
     v._cutPrimed = true;
     try {
       v.muted = true;
@@ -1611,8 +1740,9 @@ function primeVideosForPlayback() {
       const p = v.play();
       const restore = () => {
         try { v.pause(); } catch {}
-        v.muted = normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf;
-        v.volume = clamp(c.volume, 0, 1);
+        v.muted = (rec.phase === 'recording' && rec.muteProject) ||
+          (normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf);
+        v.volume = (rec.phase === 'recording' && rec.muteProject) ? 0 : clamp(c.volume, 0, 1);
       };
       if (p && typeof p.then === 'function') p.then(restore).catch(restore);
       else restore();
@@ -1622,6 +1752,10 @@ function primeVideosForPlayback() {
 
 function togglePlay() {
   if (!clips.length) return;
+  if (rec.phase === 'recording' || rec.phase === 'stopping' || rec.phase === 'decoding') {
+    showToast('녹음 중이에요 · 정지한 뒤 재생해 주세요');
+    return;
+  }
   if (isPlaying) {
     isPlaying = false;
     cancelAnimationFrame(rafId);
@@ -1655,6 +1789,7 @@ function playLoop(now) {
   const total = totalDuration();
   if (globalTime >= total) {
     globalTime = total;
+    if (rec.phase === 'recording') { stopVoiceRecording(); return; }
     isPlaying = false;
     pauseAllMedia();
     setPlayIcon(true);
@@ -1667,6 +1802,7 @@ function playLoop(now) {
   drawComposition(globalTime);
   syncReadout();
   scrollToTime();
+  if (rec.phase === 'recording') drawRecLive();
   rafId = requestAnimationFrame(playLoop);
 }
 
@@ -1899,6 +2035,8 @@ function renderTimeline() {
   } else {
     bt.innerHTML = '';
   }
+  /* re-mount the live recording block (innerHTML above wipes it) */
+  if (rec.phase === 'recording') mountRecLive();
 }
 
 /* ---------- dock ---------- */
@@ -1976,6 +2114,7 @@ function clipSheetHeader(meta) {
 }
 
 function openSheet(name) {
+  if (recBusy() && name !== 'voice') { showToast('녹음 중에는 다른 도구를 열 수 없어요'); return; }
   activeSheet = name;
   renderDock();
   renderSheet();
@@ -1983,19 +2122,55 @@ function openSheet(name) {
 }
 
 function layoutSheetMax() {
-  if (window.innerWidth >= 880) { sheetEl.style.maxHeight = ''; return; }
+  if (window.innerWidth >= 880) {
+    sheetEl.style.maxHeight = '';
+    sheetEl.style.bottom = '';
+    sheetEl.classList.remove('rec-float');
+    syncVoiceStagePad();
+    return;
+  }
+  const isVoice = activeSheet === 'voice';
+  /* the voiceover panel sits just above the timeline so the live waveform is
+     always in sight; while recording it also becomes compact */
+  sheetEl.classList.toggle('rec-float', isVoice &&
+    (rec.phase === 'recording' || rec.phase === 'stopping' || rec.phase === 'decoding'));
+  if (isVoice) {
+    const tl = document.querySelector('.timeline-island').getBoundingClientRect();
+    const bottom = Math.max(90, Math.round(window.innerHeight - tl.top + 8));
+    sheetEl.style.bottom = bottom + 'px';
+    sheetEl.style.maxHeight = Math.max(140, Math.round(window.innerHeight - bottom - 56)) + 'px';
+    syncVoiceStagePad();
+    return;
+  }
+  sheetEl.style.bottom = '';
   const transport = document.querySelector('.transport-bar').getBoundingClientRect();
   const appBottom = document.querySelector('.app').getBoundingClientRect().bottom;
   const avail = appBottom - transport.bottom - 8;
   sheetEl.style.maxHeight = Math.max(140, Math.round(avail)) + 'px';
+  syncVoiceStagePad();
+}
+
+/* shrink the preview instead of covering it: the voice panel floats over the
+   space the preview gives up, so both stay visible (CapCut-like) */
+function syncVoiceStagePad() {
+  const on = window.innerWidth < 880 && activeSheet === 'voice' && sheetEl.classList.contains('open');
+  if (!on) { stageEl.style.paddingBottom = ''; return; }
+  const sr = sheetEl.getBoundingClientRect();
+  const st = stageEl.getBoundingClientRect();
+  const pad = Math.max(8, Math.round(st.bottom - sr.top + 10));
+  stageEl.style.paddingBottom = pad + 'px';
 }
 function closeSheet(deselect = false) {
-  if (rec && rec.active) { showToast('녹음 중이에요 · 정지한 뒤 닫아 주세요'); return; }
+  if (rec.phase === 'countdown') cancelCountdown();
+  else if (recBusy()) { showToast('녹음 중이에요 · 정지한 뒤 닫아 주세요'); return; }
+  if (rec.phase === 'review') disposeReview();
   activeSheet = null;
   if (deselect) sel = { type: null, id: null };
   sheetEl.classList.remove('open');
   sheetEl.setAttribute('aria-hidden', 'true');
   renderDock();
+  syncVoiceStagePad();
+  fitCanvas();
   drawComposition(globalTime);
 }
 function toggleSheet(name) {
@@ -2014,6 +2189,8 @@ function renderSheet() {
     sheetEl.setAttribute('aria-hidden', 'true');
     sheetEl.innerHTML = '';
     document.querySelector('.workspace').classList.remove('has-sheet');
+    syncVoiceStagePad();
+    fitCanvas();
     return;
   }
   sheetEl.classList.add('open');
@@ -2157,7 +2334,40 @@ function renderSheet() {
     </div>`;
   } else if (activeSheet === 'voice') {
     const vc = sel.type === 'voice' ? voiceClips.find((v) => v.id === sel.id) : null;
-    if (vc) {
+    if (rec.phase === 'review' && rec.review) {
+      const rv = rec.review;
+      html = sheetHeader('녹음 확인', rv.dur.toFixed(1) + 's') + `<div class="sheet-body">
+        <div class="rec-review-wave"><canvas id="recReviewWave"></canvas></div>
+        <div class="row">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub)">${fmtTime(rv.dur)}</span>
+          <button type="button" class="seg-chip" data-act="recReviewPlay" style="margin-left:auto">${rv.playing ? ICONS.pause : ICONS.play}${rv.playing ? '정지' : '미리 듣기'}</button>
+          <button type="button" class="seg-chip" data-act="recReviewReplay" style="flex:none">${ICONS.rot}처음부터</button>
+        </div>
+        <div class="row eff-row" style="margin-top:0">
+          <div style="width:100%">
+            <div class="rec-eff-lbl">음성변조</div>
+            <div class="chip-group rec-eff-chips">${reviewEffectChips(rv.effect)}</div>
+          </div>
+        </div>
+        <div class="rec-review-actions">
+          <button type="button" class="seg-chip" data-act="recRetake">${ICONS.mic}다시 녹음</button>
+          <button type="button" class="seg-chip rec-confirm" data-act="recConfirm">${ICONS.check}확인</button>
+        </div>
+      </div>`;
+    } else if (rec.phase === 'recording' || rec.phase === 'stopping' || rec.phase === 'decoding' || rec.phase === 'countdown') {
+      const live = rec.phase === 'recording';
+      const busy = rec.phase === 'stopping' || rec.phase === 'decoding';
+      html = sheetHeader(busy ? '녹음 저장 중' : '목소리 녹음', live ? fmtTime(rec.elapsed) : '') + `<div class="sheet-body">
+        ${recMuteRow()}
+        <div class="rec-center">
+          <button type="button" class="rec-mic-btn ${live ? 'recording' : 'pending'}" id="recMicBtn" data-act="recStart" aria-label="${live ? '녹음 정지' : '녹음 준비'}" ${busy ? 'disabled' : ''}>${live ? ICONS.stop : ICONS.mic}</button>
+          <div class="rec-time-big" id="recTime">${live ? fmtTime(rec.elapsed) : '00:00.0'}</div>
+          ${live ? '<canvas class="rec-sheet-wave" id="recSheetWave"></canvas>' : ''}
+          <div class="rec-mic-hint">${busy ? '녹음을 저장하고 있어요' : live ? (rec.mode === 'hold' ? '손을 떼면 바로 정지해요' : '다시 탭하면 정지해요') : '3 · 2 · 1 카운트다운 중'}</div>
+        </div>
+        ${live ? '' : `<div class="hint">플레이헤드 ${rec.startTime.toFixed(1)}초부터 녹음이 시작돼요.</div>`}
+      </div>`;
+    } else if (vc) {
       html = sheetHeader('목소리 · ' + vc.name, vc.dur.toFixed(1) + 's', false, `<button type="button" class="sheet-link" data-act="voiceList">목록</button>`) + `<div class="sheet-body">
         <div class="row">
           <label>시작</label>
@@ -2178,32 +2388,35 @@ function renderSheet() {
           <button type="button" class="seg-chip ghost" data-act="delVoice">${ICONS.del}삭제</button>
         </div>
       </div>`;
-    } else if (rec.active) {
-      html = sheetHeader('목소리 녹음') + `<div class="sheet-body">
-        <div class="rec-live"><span class="rec-dot"></span><span id="recTime">00:00.0</span>
-          <button type="button" class="seg-chip ghost" data-act="recStop">정지</button></div>
-        <div class="hint">플레이헤드 ${rec.startTime.toFixed(1)}초 지점부터 녹음 중이에요.</div>
-      </div>`;
     } else {
       html = sheetHeader('목소리 더빙') + `<div class="sheet-body">
-        <div class="rec-row">
-          <button type="button" class="seg-chip rec-cta" data-act="recStart">${ICONS.mic}마이크 녹음</button>
-          <button type="button" class="seg-chip" data-act="pickVoice">${ICONS.file}음성 파일</button>
+        <div class="rec-center">
+          <button type="button" class="rec-mic-btn" id="recMicBtn" data-act="recStart" aria-label="녹음">${ICONS.mic}</button>
+          <div class="rec-mic-hint">탭하거나 길게 눌러서 녹음</div>
         </div>
-        ${voiceClips.length ? `<div class="voice-list">
+        ${recMuteRow()}
+        <div class="rec-file-row">
+          <button type="button" class="seg-chip" data-act="pickVoice">${ICONS.file}음성 파일 불러오기</button>
+        </div>
+        ${voiceClips.length ? `<div class="voice-list" style="margin-top:9px">
           ${voiceClips.map((v) => `<button type="button" class="voice-item ${sel.type === 'voice' && sel.id === v.id ? 'sel' : ''}" data-act="pickVoiceClip" data-id="${v.id}">
             <span class="vi-name">${esc(v.name)}</span>
             <span class="vi-meta">${v.start.toFixed(1)}s · ${Math.round(v.volume * 100)}%</span>
           </button>`).join('')}
         </div>` : ''}
-        <div class="hint">플레이헤드 위치에 목소리가 들어가요. 영상 소리·BGM과 함께 섞여서 MP4에 담겨요.</div>
-        <div class="hint warn">${canRecord ? '마이크가 열리지 않으면 폰 녹음 앱으로 녹음한 파일을 ‘음성 파일’로 넣어 주세요.' : '이 화면은 마이크를 열 수 없어요. 폰 녹음 앱으로 녹음한 파일을 ‘음성 파일’로 넣어 주세요.'}</div>
+        <div class="hint">플레이헤드 위치에 목소리가 들어가요.</div>
+        <div class="hint warn">${canRecord ? '마이크가 안 되면 ‘음성 파일’로 넣어 주세요.' : '이 화면은 마이크를 열 수 없어요. ‘음성 파일’로 넣어 주세요.'}</div>
       </div>`;
     }
   }
   sheetEl.innerHTML = html;
   bindSheetInputs();
+  bindMicButton();
+  if (activeSheet === 'voice' && rec.phase === 'review' && rec.review) drawReviewWave();
+  const recTimeEl = document.getElementById('recTime');
+  if (recTimeEl && rec.phase === 'recording') recTimeEl.textContent = fmtTime(rec.elapsed);
   layoutSheetMax();
+  requestAnimationFrame(() => { syncVoiceStagePad(); fitCanvas(); });
 }
 
 function bindSheetInputs() {
@@ -2628,6 +2841,7 @@ stageEl.addEventListener('click', (e) => {
   if (performance.now() < suppressStageClickUntil) return;
   if (clips.length && sheetEl.contains(e.target)) return;
   if (e.target.closest('#emptyOverlay')) return;
+  if (e.target.closest('#recCountdown') || e.target.closest('#recBadge')) return;
   const onSub = subtitles.some((s) => {
     if (globalTime < s.start || globalTime > s.end) return false;
     const r = canvas.getBoundingClientRect();
@@ -2684,6 +2898,7 @@ stageEl.addEventListener('click', (e) => {
 /* tap on ruler / empty track = seek */
 tlContent.addEventListener('click', (e) => {
   if (performance.now() < suppressTimelineClickUntil) return;
+  if (recBusy()) return;
   const trBadge = e.target.closest('.tr-badge');
   if (trBadge) {
     e.stopPropagation();
@@ -2769,10 +2984,21 @@ sheetEl.addEventListener('click', (e) => {
       $$('#sheet .dot').forEach((b) => b.classList.toggle('active', b.dataset.val === s.color));
       drawComposition(globalTime);
     }
-  } else if (act === 'recStart') {
-    startVoiceRecording();
   } else if (act === 'recStop') {
     stopVoiceRecording();
+  } else if (act === 'recMute') {
+    setRecMute(!rec.muteProject);
+  } else if (act === 'recReviewPlay') {
+    toggleReviewPreview();
+  } else if (act === 'recReviewReplay') {
+    if (rec.review && rec.review.playing) stopReviewPreview();
+    previewReview();
+  } else if (act === 'recEffect') {
+    setRecEffect(el.dataset.val);
+  } else if (act === 'recRetake') {
+    retakeRecording();
+  } else if (act === 'recConfirm') {
+    confirmRecording();
   } else if (act === 'pickVoice') {
     $('#voiceInput').value = '';
     $('#voiceInput').click();
@@ -2842,34 +3068,267 @@ function clearBgm() {
   renderAll();
 }
 
-/* ---------- voice track ---------- */
-const rec = { active: false, media: null, stream: null, chunks: [], startTime: 0, t0: 0, timer: 0, mime: '' };
+/* ---------- voice track (CapCut-style voiceover) ---------- */
+/* 탭 = 3·2·1 카운트다운 후 녹음, 길게 누르기(300ms~) = 누르는 동안 즉시 녹음.
+   녹음 중에는 플레이헤드부터 영상이 재생되고, 끝나면 시트에서 미리듣기 /
+   음성변조 / 다시 녹음 / 확인을 거쳐 타임라인에 넣는다. */
+const REC_HOLD_MS = 300;
+let recCountdownMs = 760;
+const rec = {
+  phase: 'idle',          // idle | countdown | recording | stopping | decoding | review
+  stream: null, media: null, chunks: [], mime: '',
+  startTime: 0, t0: 0, elapsed: 0, timer: 0, mode: 'tap',
+  muteProject: true,
+  arming: false, micReady: false, gesture: null,
+  countdownTimer: 0, countdownSeq: 0,
+  analyser: null, srcNode: null, waveBuf: null, levels: [], lastSample: 0,
+  review: null,
+  finalizing: false
+};
 
 function voiceNameSeq() {
   const n = voiceClips.filter((v) => /^내 목소리/.test(v.name)).length + 1;
   return '내 목소리 ' + n;
 }
 
-async function startVoiceRecording() {
-  if (rec.active) return;
-  if (!clips.length) { showToast('먼저 영상을 추가해 주세요'); return; }
-  const total = totalDuration();
-  if (globalTime >= total - 0.1) { showToast('플레이헤드를 녹음 시작 지점으로 옮겨 주세요'); return; }
+function recBusy() {
+  return rec.phase === 'recording' || rec.phase === 'countdown' ||
+    rec.phase === 'stopping' || rec.phase === 'decoding';
+}
+
+function recMuteRow() {
+  return `<div class="rec-mute-row">
+    <span class="rec-mute-lbl"><b>프로젝트 음소거</b> · 녹음 중 영상 소리/BGM 끄기</span>
+    <button type="button" class="rec-toggle ${rec.muteProject ? 'on' : ''}" data-act="recMute"
+      role="switch" aria-checked="${rec.muteProject ? 'true' : 'false'}" aria-label="프로젝트 음소거"></button>
+  </div>`;
+}
+
+function reviewEffectChips(active) {
+  const a = normEffect(active);
+  return VOICE_EFFECTS.map((e) =>
+    `<button type="button" class="seg-chip ${a === e.id ? 'active' : ''}" data-act="recEffect" data-val="${e.id}">${e.name}</button>`).join('');
+}
+
+/* ---- countdown overlay on the preview ---- */
+function showCountdown(n) {
+  const box = document.getElementById('recCountdown');
+  const num = document.getElementById('recCountNum');
+  if (!box || !num) return;
+  num.textContent = String(n);
+  num.style.animation = 'none';
+  void num.offsetWidth;
+  num.style.animation = '';
+  box.hidden = false;
+}
+function hideCountdown() {
+  const box = document.getElementById('recCountdown');
+  if (box) box.hidden = true;
+}
+function cancelCountdown() {
+  if (rec.phase !== 'countdown') return;
+  rec.countdownSeq++;
+  clearTimeout(rec.countdownTimer);
+  hideCountdown();
+  rec.phase = 'idle';
+  releaseMic();
+  renderSheet();
+  renderDock();
+}
+
+/* ---- microphone ---- */
+async function openMic() {
+  if (rec.stream) return true;
   if (!canRecord) {
     showToast('이 화면은 마이크를 열 수 없어요 · 음성 파일로 넣어 주세요');
-    return;
+    return false;
   }
-  if (isPlaying) togglePlay();
   try {
-    rec.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    rec.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
   } catch (err) {
     const name = err && err.name;
     showToast((name === 'NotAllowedError' || name === 'SecurityError')
       ? '마이크 권한이 없어요 · 설정에서 허용하거나 음성 파일로 넣어 주세요'
       : '마이크를 열 수 없어요 · 음성 파일로 넣어 주세요');
     rec.stream = null;
+    return false;
+  }
+  /* Permission and the AudioContext have to both come alive inside the
+     gesture: Safari refuses getUserMedia/resume once the 3·2·1 countdown has
+     moved us out of the tap. */
+  const ac = ensurePreviewAC();
+  if (ac && ac.state === 'suspended') { try { ac.resume().catch(() => {}); } catch {} }
+  try {
+    if (ac && typeof ac.createMediaStreamSource === 'function' && typeof ac.createAnalyser === 'function') {
+      rec.srcNode = ac.createMediaStreamSource(rec.stream);
+      rec.analyser = ac.createAnalyser();
+      rec.analyser.fftSize = 1024;
+      try { rec.analyser.smoothingTimeConstant = 0.55; } catch {}
+      /* analyser only — never connected to the speakers, so no feedback */
+      rec.srcNode.connect(rec.analyser);
+      rec.waveBuf = new Uint8Array(rec.analyser.fftSize);
+    }
+  } catch (e) { rec.analyser = null; }
+  rec.micReady = true;
+  return true;
+}
+
+function releaseMic() {
+  try { if (rec.srcNode) rec.srcNode.disconnect(); } catch {}
+  rec.srcNode = null;
+  rec.analyser = null;
+  rec.waveBuf = null;
+  try { if (rec.stream) rec.stream.getTracks().forEach((t) => { try { t.stop(); } catch {} }); } catch {}
+  rec.stream = null;
+  rec.micReady = false;
+}
+
+/* ---- tap / press-and-hold on the big mic button ---- */
+function bindMicButton() {
+  const btn = document.getElementById('recMicBtn');
+  if (!btn) return;
+  btn.addEventListener('pointerdown', onMicDown);
+  btn.addEventListener('pointerup', onMicUp);
+  btn.addEventListener('pointercancel', onMicCancel);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  btn.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (rec.phase === 'recording') { stopVoiceRecording(); return; }
+    if (rec.phase !== 'idle' || rec.arming) return;
+    rec.arming = true;
+    openMic().then((ok) => {
+      rec.arming = false;
+      if (!ok || rec.phase !== 'idle') { renderSheet(); return; }
+      beginCountdown();
+    });
+  });
+}
+
+/* A hold recording must stop even if the button itself was re-rendered or the
+   finger slid off it, so the release is watched on the window. */
+window.addEventListener('pointerup', (e) => {
+  if (rec.phase === 'recording' && rec.mode === 'hold') { stopVoiceRecording(); return; }
+  if (rec.arming && rec.gesture) {
+    rec.gesture.released = true;
+    rec.gesture.down = false;
+    clearTimeout(rec.gesture.holdTimer);
+    maybeStartFromGesture();
+  }
+}, true);
+window.addEventListener('pointercancel', () => {
+  if (rec.phase === 'recording' && rec.mode === 'hold') stopVoiceRecording();
+}, true);
+
+function onMicDown(e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (rec.phase === 'recording') {
+    e.preventDefault();
+    stopVoiceRecording();
     return;
   }
+  if (rec.phase !== 'idle' || rec.arming) return;
+  e.preventDefault();
+  const btn = e.currentTarget;
+  try { btn.setPointerCapture(e.pointerId); } catch {}
+  rec.arming = true;
+  rec.micReady = false;
+  const g = { down: true, fired: false, released: false, holdTimer: 0 };
+  rec.gesture = g;
+  btn.classList.add('pending');
+  g.holdTimer = setTimeout(() => {
+    g.fired = true;
+    maybeStartFromGesture();
+  }, REC_HOLD_MS);
+  openMic().then((ok) => {
+    if (rec.gesture !== g) return;
+    rec.micReady = ok;
+    if (!ok) {
+      rec.arming = false;
+      rec.gesture = null;
+      btn.classList.remove('pending');
+      if (rec.phase !== 'idle') renderSheet();
+      return;
+    }
+    maybeStartFromGesture();
+  });
+}
+
+function maybeStartFromGesture() {
+  const g = rec.gesture;
+  if (!g || !rec.arming) return;
+  if (!rec.micReady) return;              /* permission is still opening */
+  if (g.fired) {
+    rec.arming = false;
+    rec.gesture = null;
+    startVoiceRecording('hold');
+    return;
+  }
+  if (g.released) {
+    rec.arming = false;
+    rec.gesture = null;
+    beginCountdown();
+  }
+}
+
+function onMicUp() {
+  if (rec.phase === 'recording' && rec.mode === 'hold') { stopVoiceRecording(); return; }
+  const g = rec.gesture;
+  if (!g) return;
+  g.down = false;
+  g.released = true;
+  clearTimeout(g.holdTimer);
+  if (rec.arming) maybeStartFromGesture();
+}
+
+function onMicCancel() {
+  const g = rec.gesture;
+  if (g) { g.down = false; clearTimeout(g.holdTimer); }
+  if (rec.phase === 'recording' && rec.mode === 'hold') { stopVoiceRecording(); return; }
+  if (rec.arming) {
+    rec.arming = false;
+    rec.gesture = null;
+    releaseMic();
+    renderSheet();
+  }
+}
+
+/* ---- countdown → recording ---- */
+function beginCountdown() {
+  if (!clips.length) { showToast('먼저 영상을 추가해 주세요'); releaseMic(); renderSheet(); return; }
+  const total = totalDuration();
+  if (globalTime >= total - 0.1) {
+    showToast('플레이헤드를 녹음 시작 지점으로 옮겨 주세요');
+    releaseMic(); renderSheet(); return;
+  }
+  if (!rec.stream) { renderSheet(); return; }
+  if (isPlaying) togglePlay();
+  rec.startTime = clamp(globalTime, 0, Math.max(0, total - 0.1));
+  /* the mic tap is a gesture: prime the preview videos now so the muted
+     (project-muted) playback after the countdown is allowed on iOS */
+  primeVideosForPlayback(true);
+  rec.phase = 'countdown';
+  rec.countdownSeq++;
+  const seq = rec.countdownSeq;
+  let n = 3;
+  showCountdown(n);
+  renderSheet();
+  renderDock();
+  const step = () => {
+    if (seq !== rec.countdownSeq || rec.phase !== 'countdown') return;
+    n -= 1;
+    if (n <= 0) { hideCountdown(); startVoiceRecording('tap'); return; }
+    showCountdown(n);
+    rec.countdownTimer = setTimeout(step, recCountdownMs);
+  };
+  rec.countdownTimer = setTimeout(step, recCountdownMs);
+}
+
+function startVoiceRecording(mode) {
+  if (!rec.stream) { rec.phase = 'idle'; renderSheet(); return; }
+  if (isPlaying) { isPlaying = false; cancelAnimationFrame(rafId); pauseAllMedia(); setPlayIcon(true); }
   /* iOS Safari records audio/mp4 (AAC); Chrome/Android prefer webm/opus.
      Probe in order instead of assuming webm exists. */
   const mimes = [
@@ -2880,87 +3339,424 @@ async function startVoiceRecording() {
     'audio/ogg;codecs=opus'
   ];
   const mime = mimes.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
+  let media = null;
   try {
-    rec.media = mime ? new MediaRecorder(rec.stream, { mimeType: mime }) : new MediaRecorder(rec.stream);
+    media = mime ? new MediaRecorder(rec.stream, { mimeType: mime }) : new MediaRecorder(rec.stream);
   } catch {
-    try { rec.media = new MediaRecorder(rec.stream); } catch { rec.media = null; }
+    try { media = new MediaRecorder(rec.stream); } catch { media = null; }
   }
-  if (!rec.media) {
-    try { rec.stream.getTracks().forEach((t) => t.stop()); } catch {}
-    rec.stream = null;
+  if (!media) {
+    releaseMic();
+    rec.phase = 'idle';
     showToast('이 화면에서는 녹음을 지원하지 않아요 · 음성 파일로 넣어 주세요');
+    renderSheet();
     return;
   }
-  rec.mime = rec.media.mimeType || mime || '';
+  rec.media = media;
+  rec.mime = media.mimeType || mime || '';
   rec.chunks = [];
-  rec.startTime = globalTime;
-  rec.active = true;
+  rec.mode = mode || 'tap';
+  rec.phase = 'recording';
+  rec.startTime = clamp(globalTime, 0, Math.max(0, totalDuration() - 0.1));
   rec.t0 = performance.now();
-  rec.media.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
-  rec.media.onstop = () => finalizeRecording();
-  try { rec.media.start(250); } catch (e) {
+  rec.elapsed = 0;
+  rec.levels = [];
+  rec.lastSample = 0;
+  media.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
+  media.onstop = () => finalizeRecording();
+  try {
+    media.start(250);
+  } catch (e) {
     console.warn('recorder start failed', e);
-    rec.active = false;
-    try { rec.stream?.getTracks().forEach((t) => t.stop()); } catch {}
-    rec.stream = null;
+    rec.media = null;
+    rec.phase = 'idle';
+    releaseMic();
     showToast('녹음을 시작하지 못했어요 · 음성 파일로 넣어 주세요');
     renderSheet();
     return;
   }
-  stopVoicePreview();
   activeSheet = 'voice';
   sel = { type: null, id: null };
   renderDock();
   renderSheet();
-  rec.timer = setInterval(updateRecLabel, 150);
-  updateRecLabel();
+  renderTimeline();
+  mountRecLive();
+  showRecBadge();
+  clearInterval(rec.timer);
+  rec.timer = setInterval(tickRecording, 100);
+  startRecPlayback();
+  showToast(mode === 'hold' ? '녹음 중 · 손을 떼면 정지' : '녹음 중 · 다시 탭하면 정지');
 }
 
-function updateRecLabel() {
-  if (!rec.active) return;
-  const el = document.getElementById('recTime');
-  const s = (performance.now() - rec.t0) / 1000;
-  if (el) el.textContent = fmtTime(s);
-  const left = totalDuration() - rec.startTime;
-  if (s >= left - 0.02 || s >= 120) stopVoiceRecording();
+function startRecPlayback() {
+  if (!clips.length) return;
+  if (isPlaying) { isPlaying = false; cancelAnimationFrame(rafId); }
+  isPlaying = true;
+  setPlayIcon(false);
+  lastTick = performance.now();
+  playingClipIds.clear();
+  primeVideosForPlayback(true);
+  if (!rec.muteProject) {
+    if (bgm.audio) {
+      try {
+        bgm.audio.volume = bgm.volume;
+        bgm.audio.currentTime = globalTime % (bgm.audio.duration || 60);
+        bgm.audio.play().catch(() => {});
+      } catch {}
+    }
+    startVoicePreview(globalTime);
+  }
+  rafId = requestAnimationFrame(playLoop);
+}
+
+function stopRecPlayback() {
+  isPlaying = false;
+  cancelAnimationFrame(rafId);
+  pauseAllMedia();
+  setPlayIcon(true);
+  programmaticScroll = false;
+  removeRecLive();
+  hideRecBadge();
+  syncReadout();
+}
+
+function tickRecording() {
+  if (rec.phase !== 'recording') return;
+  rec.elapsed = (performance.now() - rec.t0) / 1000;
+  const t = document.getElementById('recTime');
+  if (t) t.textContent = fmtTime(rec.elapsed);
+  const meta = sheetEl.querySelector('.sheet-meta');
+  if (meta && rec.phase === 'recording') meta.textContent = fmtTime(rec.elapsed);
+  updateRecBadge();
+  drawRecLive();
+  const room = Math.max(0.2, totalDuration() - rec.startTime);
+  if (rec.elapsed >= Math.min(120, room) - 0.03) stopVoiceRecording();
 }
 
 function stopVoiceRecording() {
-  if (!rec.active || !rec.media) return;
-  if (rec.media.state !== 'inactive') { try { rec.media.stop(); } catch {} }
+  if (rec.phase !== 'recording') return;
+  rec.phase = 'stopping';
+  clearInterval(rec.timer);
+  stopRecPlayback();
+  const media = rec.media;
+  let stopped = false;
+  if (media && media.state !== 'inactive') {
+    try { media.stop(); stopped = true; } catch {}
+  }
+  renderSheet();
+  if (!stopped) finalizeRecording();
 }
 
 async function finalizeRecording() {
+  if (rec.finalizing) return;
+  if (rec.phase === 'review' || rec.phase === 'idle') return;
+  rec.finalizing = true;
   clearInterval(rec.timer);
+  removeRecLive();
+  hideRecBadge();
   const chunks = rec.chunks.slice();
+  const mime = rec.mime;
   const start = rec.startTime;
-  try { rec.stream?.getTracks().forEach((t) => t.stop()); } catch {}
-  rec.active = false;
   rec.media = null;
-  rec.stream = null;
   rec.chunks = [];
-  renderDock();
+  releaseMic();
+  if (!chunks.length) {
+    rec.phase = 'idle';
+    rec.finalizing = false;
+    showToast('녹음된 소리가 없어요');
+    renderSheet();
+    renderDock();
+    return;
+  }
+  rec.phase = 'decoding';
   renderSheet();
-  if (!chunks.length) { showToast('녹음된 소리가 없어요'); return; }
-  const blob = new Blob(chunks, { type: chunks[0].type || (rec.mime || 'audio/webm') });
   try {
+    const blob = new Blob(chunks, { type: chunks[0].type || mime || 'audio/webm' });
     const buffer = await decodeAudioDataSafe(await blob.arrayBuffer());
-    pushHistory();
-    const vc = {
-      id: newId('v'), name: voiceNameSeq(), buffer,
-      start: clamp(start, 0, Math.max(0, totalDuration() - 0.1)),
-      offset: 0, dur: buffer.duration, volume: 1, voiceEffect: 'none'
-    };
-    voiceClips.push(vc);
-    sel = { type: 'voice', id: vc.id };
+    if (!buffer || !buffer.duration) throw new Error('empty recording');
+    rec.review = { buffer, dur: buffer.duration, effect: 'none', playing: false, endTimer: 0, startAt: start };
+    rec.phase = 'review';
+    rec.finalizing = false;
     activeSheet = 'voice';
-    renderAll();
-    drawComposition(globalTime);
-    showToast('녹음을 더빙 트랙에 넣었어요');
+    renderDock();
+    renderSheet();
+    renderTimeline();
+    showToast('녹음 완료 · 변조를 고르고 확인을 눌러 주세요');
   } catch (e) {
     console.warn('record decode failed', e);
+    rec.phase = 'idle';
+    rec.finalizing = false;
     showToast('녹음 파일을 읽지 못했어요 · 음성 파일로 넣어 주세요');
+    renderSheet();
+    renderDock();
   }
+}
+
+/* ---- live block on the voice track (progress + mic waveform) ---- */
+function mountRecLive() {
+  if (rec.phase !== 'recording') return;
+  const track = document.getElementById('voiceTrack');
+  if (!track) return;
+  let el = document.getElementById('recLiveBlock');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'recLiveBlock';
+    el.className = 'rec-live-block';
+    const cv = document.createElement('canvas');
+    cv.className = 'rec-live-canvas';
+    cv.id = 'recLiveCanvas';
+    el.appendChild(cv);
+    track.appendChild(el);
+  }
+  drawRecLive();
+}
+
+function removeRecLive() {
+  const el = document.getElementById('recLiveBlock');
+  if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+
+function drawRecLive() {
+  if (rec.phase !== 'recording') return;
+  let el = document.getElementById('recLiveBlock');
+  if (!el) {
+    mountRecLive();
+    el = document.getElementById('recLiveBlock');
+    if (!el) return;
+  }
+  const total = totalDuration();
+  const start = clamp(rec.startTime, 0, Math.max(0, total));
+  const now = clamp(isPlaying ? globalTime : start + rec.elapsed, start + 0.08, Math.max(start + 0.08, total));
+  const width = Math.max(10, Math.round(Math.min(now - start, Math.max(0.1, total - start)) * pxPerSec));
+  el.style.left = Math.round(start * pxPerSec) + 'px';
+  el.style.width = width + 'px';
+
+  /* newest mic level about every 45ms — the analyser never reaches the speakers */
+  if (rec.analyser && rec.waveBuf) {
+    const tt = performance.now();
+    if (tt - rec.lastSample > 45) {
+      rec.lastSample = tt;
+      try {
+        rec.analyser.getByteTimeDomainData(rec.waveBuf);
+        let sum = 0;
+        for (let i = 0; i < rec.waveBuf.length; i++) {
+          const v = (rec.waveBuf[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / rec.waveBuf.length);
+        rec.levels.push(Math.min(1, rms * 4.2));
+        if (rec.levels.length > 1200) rec.levels.shift();
+      } catch {}
+    }
+  }
+
+  const cv = el.querySelector('canvas');
+  if (cv) paintLevels(cv, rec.levels);
+  const scv = document.getElementById('recSheetWave');
+  if (scv) paintLevels(scv, rec.levels);
+}
+
+/* bars = one bar per ~2.5px, newest levels at the right edge */
+function paintLevels(cv, levels) {
+  if (!cv) return;
+  const cssW = Math.max(10, cv.clientWidth || 60);
+  const cssH = Math.max(8, cv.clientHeight || 20);
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const pixW = Math.round(cssW * dpr);
+  const pixH = Math.round(cssH * dpr);
+  if (cv.width !== pixW) cv.width = pixW;
+  if (cv.height !== pixH) cv.height = pixH;
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, cssW, cssH);
+  c.fillStyle = 'rgba(245, 183, 73, 0.16)';
+  c.fillRect(0, 0, cssW, cssH);
+  const mid = cssH / 2;
+  c.fillStyle = '#f5b749';
+  if (!levels.length) {
+    c.fillRect(0, mid - 1, cssW, 2);
+    return;
+  }
+  const n = Math.min(levels.length, Math.max(1, Math.floor(cssW / 2.5)));
+  const bw = cssW / n;
+  for (let i = 0; i < n; i++) {
+    const lv = levels[levels.length - n + i] || 0;
+    const bh = Math.max(1.5, lv * (cssH - 4));
+    c.fillRect(i * bw, mid - bh / 2, Math.max(1, bw - 1), bh);
+  }
+}
+
+function showRecBadge() {
+  const b = document.getElementById('recBadge');
+  if (b) b.classList.add('on');
+}
+function hideRecBadge() {
+  const b = document.getElementById('recBadge');
+  if (b) b.classList.remove('on');
+}
+function updateRecBadge() {
+  const t = document.getElementById('recBadgeTime');
+  if (t) t.textContent = fmtTime(rec.elapsed);
+}
+
+/* ---- review: listen → voice change → ✓ confirm ---- */
+function bufferPeaks(buffer, buckets) {
+  const data = buffer.getChannelData(0);
+  const out = new Array(buckets).fill(0);
+  const step = Math.max(1, Math.floor(data.length / buckets));
+  for (let b = 0; b < buckets; b++) {
+    let max = 0;
+    const s = b * step;
+    const e = Math.min(data.length, s + step);
+    for (let i = s; i < e; i += 3) {
+      const v = Math.abs(data[i]);
+      if (v > max) max = v;
+    }
+    out[b] = max;
+  }
+  return out;
+}
+
+function drawReviewWave() {
+  const cv = document.getElementById('recReviewWave');
+  const rv = rec.review;
+  if (!cv || !rv) return;
+  const w = Math.max(80, cv.clientWidth || 280);
+  const h = Math.max(24, cv.clientHeight || 48);
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  let peaks;
+  try { peaks = bufferPeaks(rv.buffer, Math.max(18, Math.floor(w / 3))); } catch { return; }
+  const n = peaks.length;
+  const bw = w / n;
+  const mid = h / 2;
+  c.fillStyle = 'rgba(245, 183, 73, 0.9)';
+  for (let i = 0; i < n; i++) {
+    const amp = clamp(peaks[i] * 2.6, 0.05, 1);
+    const bh = Math.max(2, amp * (h - 8));
+    c.fillRect(i * bw + 0.5, mid - bh / 2, Math.max(1, bw - 1.5), bh);
+  }
+}
+
+function previewReview() {
+  const rv = rec.review;
+  if (!rv) return;
+  const ac = ensurePreviewAC();
+  if (!ac) { showToast('이 화면에서는 소리를 미리 들을 수 없어요'); return; }
+  stopVoicePreview();
+  clearTimeout(rv.endTimer);
+  try {
+    const res = playBufferWithEffect(ac, ac.destination, rv.buffer, rv.effect, { offset: 0, dur: rv.dur, gain: 1 });
+    if (res) voiceNodes.push(res.src, res.chain);
+    rv.playing = true;
+    renderSheet();
+    rv.endTimer = setTimeout(() => {
+      if (rec.review !== rv) return;
+      rv.playing = false;
+      renderSheet();
+    }, Math.max(240, rv.dur * 1000 + 140));
+  } catch (e) {
+    console.warn('review preview failed', e);
+  }
+}
+
+function stopReviewPreview() {
+  const rv = rec.review;
+  if (!rv) return;
+  clearTimeout(rv.endTimer);
+  stopVoicePreview();
+  rv.playing = false;
+}
+
+function toggleReviewPreview() {
+  const rv = rec.review;
+  if (!rv) return;
+  if (rv.playing) { stopReviewPreview(); renderSheet(); }
+  else previewReview();
+}
+
+function setRecEffect(eff) {
+  const rv = rec.review;
+  if (!rv) return;
+  rv.effect = normEffect(eff);
+  renderSheet();     /* chip highlight */
+  previewReview();   /* instant processed listen */
+}
+
+function disposeReview() {
+  if (!rec.review) return;
+  clearTimeout(rec.review.endTimer);
+  stopVoicePreview();
+  rec.review = null;
+  if (rec.phase === 'review') rec.phase = 'idle';
+}
+
+function confirmRecording() {
+  const rv = rec.review;
+  if (!rv) return;
+  const total = totalDuration();
+  const at = clamp(rv.startAt, 0, Math.max(0, total - 0.1));
+  const vc = {
+    id: newId('v'), name: voiceNameSeq(), buffer: rv.buffer,
+    start: at, offset: 0, dur: rv.buffer.duration, volume: 1, voiceEffect: normEffect(rv.effect)
+  };
+  disposeReview();
+  pushHistory();
+  voiceClips.push(vc);
+  rec.phase = 'idle';
+  activeSheet = null;
+  sel = { type: null, id: null };
+  renderAll();
+  drawComposition(globalTime);
+  showToast('녹음을 더빙 트랙에 넣었어요');
+}
+
+function retakeRecording() {
+  const at = rec.review ? rec.review.startAt : clamp(globalTime, 0, Math.max(0, totalDuration() - 0.1));
+  disposeReview();
+  rec.phase = 'idle';
+  rec.startTime = clamp(at, 0, Math.max(0, totalDuration() - 0.1));
+  renderSheet();
+  const ready = rec.stream ? Promise.resolve(true) : openMic();
+  ready.then((ok) => {
+    if (!ok) { renderSheet(); return; }
+    if (rec.phase !== 'idle') return;
+    globalTime = rec.startTime;
+    beginCountdown();
+  });
+}
+
+function setRecMute(on) {
+  rec.muteProject = !!on;
+  if (rec.phase === 'recording') {
+    clips.forEach((c) => {
+      try {
+        if (!c.video) return;
+        c.video.muted = rec.muteProject || (normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf);
+        c.video.volume = rec.muteProject ? 0 : clamp(c.volume, 0, 1);
+      } catch {}
+    });
+    if (rec.muteProject) {
+      if (bgm.audio) { try { bgm.audio.pause(); } catch {} }
+      stopVoicePreview();
+    } else {
+      if (bgm.audio) {
+        try {
+          bgm.audio.volume = bgm.volume;
+          bgm.audio.currentTime = globalTime % (bgm.audio.duration || 60);
+          bgm.audio.play().catch(() => {});
+        } catch {}
+      }
+      startVoicePreview(globalTime);
+    }
+  }
+  renderSheet();
 }
 
 async function handleVoiceFiles(files) {
@@ -3457,6 +4253,7 @@ $('#frameNext').addEventListener('click', () => { if (clips.length) seekGlobal(g
 $('#zoomOut').addEventListener('click', () => zoomTimeline(-14));
 $('#zoomIn').addEventListener('click', () => zoomTimeline(14));
 $('#exportBtn').addEventListener('click', startExport);
+$('#recCountCancel').addEventListener('click', cancelCountdown);
 
 function zoomTimeline(delta) {
   pxPerSec = clamp(pxPerSec + delta, 22, 140);
@@ -3488,7 +4285,20 @@ window.__cut = {
   renderFrameAt,
   drawComposition,
   transitionAt,
-  setVoiceClips(list) { voiceClips.length = 0; list.forEach((v) => voiceClips.push(v)); }
+  setVoiceClips(list) { voiceClips.length = 0; list.forEach((v) => voiceClips.push(v)); },
+  get rec() {
+    return {
+      phase: rec.phase, mode: rec.mode, startTime: rec.startTime, elapsed: rec.elapsed,
+      muteProject: rec.muteProject, stream: !!rec.stream, arming: rec.arming,
+      levels: rec.levels.length,
+      review: rec.review ? { dur: rec.review.dur, effect: rec.review.effect, playing: rec.review.playing, startAt: rec.review.startAt } : null
+    };
+  },
+  setCountdownMs(ms) { recCountdownMs = Math.max(20, Math.round(+ms || 760)); return recCountdownMs; },
+  seek(t) { return seekGlobal(t); },
+  cancelCountdown,
+  confirmRecording,
+  retakeRecording
 };
 
 /* ---------- boot ---------- */
