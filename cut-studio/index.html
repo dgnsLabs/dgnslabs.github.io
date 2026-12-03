@@ -21,6 +21,7 @@
     --danger: #ff5b6e;
     --warn: #f5b749;
     --dock-h: 62px;
+    --hit: 44px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -38,6 +39,40 @@
     font-size: 16px; /* iOS: prevents focus zoom */
   }
   button, .seg-chip, .dock-btn, .pill-btn, .export-pill { touch-action: manipulation; }
+
+  /* Every tappable control keeps a >=44x44 px finger target. Controls that are
+     visually smaller get an invisible centred pad instead of growing. */
+  .hit-pad { position: relative; }
+
+  /* Touch feedback: pressed state on every control (hover styles are limited
+     to real pointers so they never stick on a touch screen). */
+  .tb-icon, .icon-btn, .pill-btn, .export-pill, .dock-btn, .seg-chip, .dot,
+  .sheet-close, .sheet-tab, .sheet-link, .tr-badge, .voice-item, .rec-toggle,
+  .rec-count-cancel, .primary-pill, .v-clip, .sub-block, .voice-block, .bgm-block {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tb-icon:active, .icon-btn:active, .dock-btn:active, .sheet-close:active,
+  .sheet-tab:active, .dot:active, .tr-badge:active, .voice-item:active,
+  .rec-count-cancel:active, .primary-pill:active, .seg-chip:active, .pill-btn:active {
+    transform: scale(0.94);
+    transition: transform .06s ease-out;
+  }
+  .export-pill:active { transform: scale(0.96); filter: brightness(1.06); }
+  .v-clip:active, .sub-block:active, .voice-block:active, .bgm-block:active { filter: brightness(1.22); }
+  .sheet-link:active { color: var(--text); }
+  .rec-toggle:active { transform: scale(0.96); }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tb-icon:hover, .icon-btn:hover, .dock-btn:hover { background: var(--surface-2); }
+    .pill-btn:hover { background: var(--surface-2); border-color: var(--hairline-strong); }
+    .export-pill:hover { filter: brightness(1.06); }
+    .seg-chip:hover { border-color: var(--hairline-strong); color: var(--text); }
+    .seg-chip.active:hover { color: var(--accent); }
+    .v-clip:hover { border-color: rgba(255, 255, 255, 0.34); }
+    .sheet-close:hover { color: var(--text); }
+    .voice-item:hover { background: #232734; }
+    .sub-block:hover, .voice-block:hover, .bgm-block:hover { filter: brightness(1.16); }
+  }
 
   .app {
     display: flex; flex-direction: column;
@@ -61,11 +96,13 @@
     border: 0; padding: 0; overflow: hidden;
   }
 
-  /* Off-screen video decoding pool: iOS Safari only decodes attached <video> */
+  /* Decoding pool: iOS Safari only decodes attached <video>, and it can stop
+     loading a video parked far outside the viewport. Keep the element 2px on
+     screen (behind the app, untouchable) instead of at left:-9999px. */
   #mediaPool {
-    position: fixed; left: -9999px; top: 0;
+    position: fixed; left: 0; top: 0;
     width: 2px; height: 2px; overflow: hidden;
-    opacity: 0.01; pointer-events: none; z-index: -1;
+    opacity: 0.01; pointer-events: none; z-index: 0;
   }
   #mediaPool video { width: 2px; height: 2px; display: block; }
 
@@ -80,9 +117,9 @@
   }
 
   .topbar {
-    flex: none; height: 48px;
+    flex: none; height: 52px;
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0 10px 0 12px; gap: 6px;
+    padding: 0 8px 0 12px; gap: 6px;
     overflow: hidden;
   }
   .brand { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 auto; }
@@ -99,17 +136,24 @@
   }
   .top-right { display: flex; align-items: center; gap: 4px; flex: none; }
   .pill-btn {
+    position: relative;
     background: transparent; color: var(--text);
     border: 1px solid var(--hairline); border-radius: 999px;
-    height: 32px; padding: 0 10px; font-size: 11.5px; font-weight: 600;
+    height: 34px; padding: 0 10px; font-size: 11.5px; font-weight: 600;
     display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
     white-space: nowrap; font-family: inherit;
+  }
+  .pill-btn::before, .export-pill::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 50%;
+    height: var(--hit, 44px); transform: translateY(-50%);
+    border-radius: inherit;
   }
   .pill-btn:active { background: var(--surface-2); }
   .pill-btn svg { width: 14px; height: 14px; color: var(--sub); flex: none; }
   .export-pill {
+    position: relative;
     background: var(--accent); color: #051314; border: none;
-    border-radius: 999px; height: 32px; padding: 0 13px;
+    border-radius: 999px; height: 36px; padding: 0 13px;
     font-size: 12.5px; font-weight: 800; white-space: nowrap;
     display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
     font-family: inherit;
@@ -117,24 +161,24 @@
   .export-pill:disabled { opacity: 0.3; cursor: not-allowed; }
   .export-pill svg { width: 14px; height: 14px; flex: none; }
   .tb-icon {
-    width: 30px; height: 30px; border-radius: 999px;
+    width: 44px; height: 44px; border-radius: 999px;
     background: transparent; border: none; color: var(--text);
     display: inline-flex; align-items: center; justify-content: center;
     cursor: pointer; flex: none;
   }
-  .tb-icon svg { width: 17px; height: 17px; }
+  .tb-icon svg { width: 18px; height: 18px; }
   .tb-icon:active { background: var(--surface-2); }
   .tb-icon:disabled { opacity: 0.24; }
   @media (max-width: 429px) {
     .engine-tag { display: none; }
   }
   @media (max-width: 400px) {
-    .topbar { padding: 0 8px 0 10px; gap: 4px; }
+    .topbar { padding: 0 6px 0 10px; gap: 3px; }
     .brand { gap: 6px; }
     .brand-name { font-size: 13.5px; }
-    .top-right { gap: 2px; }
-    .tb-icon { width: 27px; height: 27px; }
-    .tb-icon svg { width: 16px; height: 16px; }
+    .top-right { gap: 1px; }
+    .tb-icon { width: 44px; height: 44px; }
+    .tb-icon svg { width: 17px; height: 17px; }
     .pill-btn { padding: 0 8px; }
     .export-pill { padding: 0 10px; font-size: 12px; }
   }
@@ -194,7 +238,7 @@
   .empty-steps b { color: var(--sub); font-weight: 600; }
   .primary-pill {
     background: var(--text); color: #090a0d; border: none;
-    border-radius: 999px; height: 42px; padding: 0 20px;
+    border-radius: 999px; height: 44px; padding: 0 20px;
     font-size: 13.5px; font-weight: 700; font-family: inherit;
     display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
     margin-top: 4px;
@@ -204,25 +248,25 @@
 
   /* ---- Transport ---- */
   .transport-bar {
-    flex: none; height: 40px;
+    flex: none; height: 52px;
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0 6px 0 4px;
+    padding: 0 4px 0 2px;
   }
-  .t-left, .t-right { display: flex; align-items: center; gap: 2px; }
+  .t-left, .t-right { display: flex; align-items: center; gap: 0; }
   .icon-btn {
     background: transparent; border: none; color: var(--text);
-    width: 34px; height: 34px; border-radius: 999px;
+    width: 44px; height: 44px; border-radius: 999px;
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     flex: none;
   }
-  .icon-btn svg { width: 18px; height: 18px; }
+  .icon-btn svg { width: 19px; height: 19px; }
   .icon-btn:active { background: var(--surface-2); }
   .icon-btn:disabled { opacity: 0.3; }
-  .play-btn { width: 38px; height: 38px; }
-  .play-btn svg { width: 21px; height: 21px; }
+  .play-btn { width: 44px; height: 44px; }
+  .play-btn svg { width: 22px; height: 22px; }
   .time-readout {
     font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--text);
-    white-space: nowrap; padding: 0 6px;
+    white-space: nowrap; padding: 0 4px;
   }
   .time-readout span { color: var(--sub); }
 
@@ -235,7 +279,8 @@
   .tl-viewport {
     position: relative; width: 100%; overflow-x: auto; overflow-y: hidden;
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain; overscroll-behavior-y: none;
   }
   .tl-viewport::-webkit-scrollbar { display: none; }
   .tl-content {
@@ -281,7 +326,7 @@
     border: 1.5px solid var(--hairline-strong);
     background: #101218; display: flex; cursor: pointer;
   }
-  .v-clip.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); z-index: 6; }
+  .v-clip.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); z-index: 12; }
   .v-clip.selected::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     border-radius: 6px;
@@ -309,6 +354,12 @@
     background: var(--accent); color: #051314; z-index: 10; touch-action: none;
     border-radius: 7px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
   }
+  /* transparent 44px-wide finger pad: the handle still looks 14px wide */
+  .trim-handle::before {
+    content: ""; position: absolute; left: -15px; right: -15px;
+    top: -8px; bottom: -8px; border-radius: 12px;
+    background: transparent;
+  }
   .v-clip.selected .trim-handle { display: flex; }
   .trim-handle.left { left: -7px; }
   .trim-handle.right { right: -7px; }
@@ -318,49 +369,56 @@
   }
   /* transition marker at the right edge of a clip */
   .tr-badge {
-    position: absolute; right: 3px; bottom: 3px;
-    width: 17px; height: 17px; padding: 0;
-    border-radius: 5px; border: 1px solid rgba(255,255,255,0.22);
+    position: absolute; right: 2px; bottom: 2px;
+    width: 22px; height: 22px; padding: 0;
+    border-radius: 6px; border: 1px solid rgba(255,255,255,0.22);
     background: rgba(10, 12, 16, 0.72); color: var(--sub);
     display: flex; align-items: center; justify-content: center;
-    cursor: pointer; z-index: 11; font-family: inherit;
+    cursor: pointer; z-index: 9; font-family: inherit;
   }
-  .tr-badge svg { width: 11px; height: 11px; }
+  .tr-badge svg { width: 13px; height: 13px; }
+  .tr-badge::before { content: ""; position: absolute; inset: -12px; border-radius: 12px; }
   .v-clip.selected .tr-badge { display: none; }
   .tr-badge.on { background: var(--accent); border-color: var(--accent); color: #051314; }
   .tr-badge:active { transform: scale(0.94); }
 
   .sub-block {
-    position: absolute; height: 20px; border-radius: 6px;
+    position: absolute; height: 24px; border-radius: 6px;
     background: rgba(24, 224, 208, 0.15); border: 1px solid rgba(24, 224, 208, 0.45);
     color: var(--text); font-size: 10px; font-weight: 600;
     padding: 0 7px; display: flex; align-items: center;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    touch-action: pan-x;
+  }
+  .sub-block::before, .bgm-block::before {
+    content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px;
   }
   .sub-block.selected { border-color: #fff; background: rgba(24, 224, 208, 0.34); }
 
   .voice-block {
-    position: absolute; height: 20px; border-radius: 6px;
+    position: absolute; height: 24px; border-radius: 6px;
     background: linear-gradient(180deg, rgba(245, 183, 73, 0.28), rgba(245, 183, 73, 0.16));
     border: 1px solid rgba(245, 183, 73, 0.5);
     color: #ffe6b8; font-size: 9.5px; font-weight: 600;
     padding: 0 7px; display: flex; align-items: center; gap: 5px;
     white-space: nowrap; overflow: hidden; cursor: pointer;
+    touch-action: pan-x;
   }
   .voice-block::before {
     content: ""; width: 11px; height: 9px; flex: none; border-radius: 1px;
     background: repeating-linear-gradient(90deg, #f5b749 0 1.5px, transparent 1.5px 3.2px);
     opacity: 0.85;
   }
-  .voice-block span { overflow: hidden; text-overflow: ellipsis; }
+  .voice-block > span { overflow: hidden; text-overflow: ellipsis; }
   .voice-block.selected { border-color: #fff; background: rgba(245, 183, 73, 0.42); color: #fff; }
 
   .bgm-block {
-    position: absolute; height: 18px; border-radius: 5px;
+    position: absolute; height: 22px; border-radius: 5px;
     background: rgba(255, 255, 255, 0.07); border: 1px solid var(--hairline-strong);
     color: var(--sub); font-size: 9.5px; padding: 0 8px;
     display: flex; align-items: center; gap: 5px;
     white-space: nowrap; overflow: hidden; cursor: pointer;
+    touch-action: pan-x;
   }
 
   /* ---- Bottom sheet (inspector) ---- */
@@ -384,7 +442,7 @@
     }
   }
   .sheet-grip {
-    height: 14px; display: flex; align-items: center; justify-content: center;
+    height: 20px; display: flex; align-items: center; justify-content: center;
     flex: none; touch-action: none; cursor: grab;
   }
   .sheet-grip i { width: 36px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); }
@@ -399,28 +457,63 @@
   }
   .sheet-link {
     background: transparent; border: none; color: var(--sub);
-    font-size: 11px; font-family: inherit; padding: 4px 2px; cursor: pointer; flex: none;
+    font-size: 11px; font-family: inherit; padding: 0 6px; cursor: pointer; flex: none;
+    min-height: 44px; display: inline-flex; align-items: center;
   }
   .sheet-link.danger { color: var(--danger); }
   .sheet-tabs { display: flex; gap: 2px; background: rgba(255, 255, 255, 0.06); border-radius: 999px; padding: 2px; flex: none; }
   .sheet-tab {
+    position: relative;
     background: transparent; border: none; color: var(--sub);
     font-family: inherit; font-size: 11.5px; font-weight: 700;
-    padding: 5px 11px; border-radius: 999px; cursor: pointer;
+    padding: 0 11px; height: 40px; border-radius: 999px; cursor: pointer;
+    min-width: 44px; justify-content: center;
+    display: inline-flex; align-items: center;
   }
+  .sheet-tab::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; bottom: -2px; }
   .sheet-tab.active { background: var(--accent-dim); color: var(--accent); }
-  .sheet-tabs.compact .sheet-tab { padding: 5px 8px; font-size: 11px; }
+  .sheet-tabs.compact .sheet-tab { padding: 0 8px; font-size: 11px; }
   .sheet-close {
+    position: relative;
     width: 28px; height: 28px; border-radius: 999px; flex: none;
     background: var(--surface-2); border: none; color: var(--sub); cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  .sheet-close svg { width: 13px; height: 13px; }
-  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+  .sheet-close::before {
+    content: ""; position: absolute; left: 50%; top: 50%;
+    width: 44px; height: 44px; transform: translate(-50%, -50%); border-radius: 999px;
+  }
+  .sheet-close svg { width: 14px; height: 14px; }
+  .sheet-body {
+    overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px;
+    overscroll-behavior: contain; touch-action: pan-y;
+  }
   .row { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
   .row:last-child { margin-bottom: 0; }
   .row label { font-size: 11.5px; color: var(--sub); min-width: 46px; flex: none; }
-  .row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); height: 24px; }
+  .row input[type="range"] {
+    flex: 1; min-width: 0; accent-color: var(--accent);
+    height: 44px; margin: 0;
+    -webkit-appearance: none; appearance: none;
+    background: transparent; touch-action: none;
+  }
+  .row input[type="range"]::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.17);
+  }
+  .row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 26px; height: 26px; border-radius: 999px;
+    margin-top: -10px; background: var(--accent);
+    border: 2px solid #05171a; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  }
+  .row input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.08); }
+  .row input[type="range"]::-moz-range-track {
+    height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.17);
+  }
+  .row input[type="range"]::-moz-range-thumb {
+    width: 24px; height: 24px; border-radius: 999px;
+    background: var(--accent); border: 2px solid #05171a;
+  }
   .row input[type="text"], .row input[type="number"], .row select {
     flex: 1 1 0; min-width: 0; width: 100%;
     background: var(--surface-2); color: var(--text);
@@ -428,10 +521,11 @@
     padding: 7px 10px; font-size: 12.5px; font-family: inherit; height: 34px;
   }
   .row input.num { flex: 0 0 58px; text-align: center; padding: 7px 4px; }
-  .dots { display: flex; align-items: center; gap: 2px; flex: none; }
+  .dots { display: flex; align-items: center; gap: 0; flex: none; }
   .dot {
-    width: 28px; height: 30px; padding: 0; border: none; background: transparent;
+    width: 44px; height: 44px; padding: 0; border: none; background: transparent;
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    border-radius: 999px;
   }
   .dot i { width: 18px; height: 18px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.25); display: block; }
   .dot.active i { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.18); }
@@ -445,16 +539,18 @@
   }
   .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg-chip {
+    position: relative;
     background: var(--surface-2); color: var(--sub);
     border: 1px solid var(--hairline); border-radius: 999px;
-    height: 34px; padding: 0 10px; font-size: 11.5px; font-weight: 600; cursor: pointer;
-    font-family: inherit; display: inline-flex; align-items: center; gap: 4px;
-    white-space: nowrap;
+    height: 44px; padding: 0 12px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-width: 44px; white-space: nowrap;
   }
+  .seg-chip::before { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px; }
   .seg-chip svg { width: 14px; height: 14px; }
   .seg-chip.active { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
   .seg-chip.ghost { color: var(--danger); }
-  .seg-chip:active { transform: scale(0.97); }
+  .seg-chip:active { transform: scale(0.97); background: #262a37; }
   .chip-row { display: flex; gap: 6px; margin-bottom: 7px; }
   .chip-row .seg-chip { flex: 1 1 0; justify-content: center; }
 
@@ -479,7 +575,7 @@
   .voice-item {
     display: flex; align-items: center; gap: 8px;
     background: var(--surface-2); border: 1px solid var(--hairline);
-    border-radius: 11px; padding: 9px 11px; font-family: inherit;
+    border-radius: 11px; padding: 9px 11px; font-family: inherit; min-height: 44px;
     color: var(--text); cursor: pointer; text-align: left; width: 100%;
   }
   .voice-item:active { background: #232734; }
@@ -501,6 +597,9 @@
     background: rgba(255, 255, 255, 0.14); border: 1px solid var(--hairline-strong);
     padding: 0; flex: none; cursor: pointer; transition: background .16s, border-color .16s;
   }
+  .rec-toggle::before {
+    content: ""; position: absolute; left: 0; right: 0; top: -9px; bottom: -9px;
+  }
   .rec-toggle::after {
     content: ""; position: absolute; top: 2px; left: 2px;
     width: 20px; height: 20px; border-radius: 999px; background: #fff;
@@ -510,19 +609,20 @@
   .rec-toggle.on::after { transform: translateX(18px); background: #051314; }
   .rec-center { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 2px 0 4px; }
   .rec-mic-btn {
-    position: relative; width: 78px; height: 78px; border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: radial-gradient(circle at 50% 36%, #262b37 0%, #13151c 72%);
-    color: var(--text); display: flex; align-items: center; justify-content: center;
+    position: relative; width: 88px; height: 88px; border-radius: 999px;
+    border: none;
+    background: var(--capcut-blue);
+    color: #fff; display: flex; align-items: center; justify-content: center;
     cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); transition: transform .12s, border-color .12s;
+    box-shadow: 0 6px 22px rgba(0, 212, 216, 0.28); transition: transform .12s, border-color .12s;
   }
-  .rec-mic-btn svg { width: 30px; height: 30px; pointer-events: none; }
+  .rec-mic-btn svg { width: 34px; height: 34px; pointer-events: none; }
   .rec-mic-btn:active { transform: scale(0.96); }
-  .rec-mic-btn.pending { opacity: 0.55; }
+  .rec-mic-btn.pending { opacity: 0.6; }
   .rec-mic-btn.recording {
-    border-color: rgba(255, 91, 110, 0.75); color: #ffd7dc;
-    box-shadow: 0 0 0 6px rgba(255, 91, 110, 0.12), 0 10px 26px rgba(0, 0, 0, 0.5);
+    border: 2px solid rgba(255, 91, 110, 0.9); color: #fff;
+    background: #ff4d5e;
+    box-shadow: 0 0 0 7px rgba(255, 91, 110, 0.14), 0 6px 22px rgba(0, 0, 0, 0.5);
   }
   .rec-mic-btn.recording::before {
     content: ""; position: absolute; inset: -8px; border-radius: 999px;
@@ -551,7 +651,7 @@
   .rec-count-cap { font-size: 11.5px; color: var(--sub); font-weight: 600; white-space: nowrap; }
   .rec-count-cancel {
     background: rgba(21, 23, 30, 0.92); border: 1px solid var(--hairline-strong);
-    color: var(--text); border-radius: 999px; height: 34px; padding: 0 18px;
+    color: var(--text); border-radius: 999px; height: 44px; padding: 0 20px;
     font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer;
   }
   .rec-badge {
@@ -579,15 +679,15 @@
     border: 1px solid rgba(245, 183, 73, 0.24);
   }
   .rec-review-wave {
-    position: relative; height: 34px; border-radius: 10px;
-    background: var(--surface-2); border: 1px solid var(--hairline);
+    position: relative; height: 34px; border-radius: 6px;
+    background: #123646; border: 1px solid rgba(53,181,229,0.35);
     overflow: hidden; margin-bottom: 6px;
   }
   .rec-review-wave canvas { display: block; width: 100%; height: 100%; }
   .rec-review-actions { display: flex; gap: 8px; margin-top: 7px; }
   .rec-review-actions .seg-chip { flex: 1 1 0; justify-content: center; }
   .rec-eff-lbl { font-size: 11px; color: var(--sub); margin: 4px 0 4px; }
-  .rec-eff-chips .seg-chip { height: 30px; padding: 0 9px; font-size: 11px; }
+  .rec-eff-chips .seg-chip { height: 44px; padding: 0 9px; font-size: 11px; }
   @media (max-width: 879px) {
     /* compact floating control while dubbing, so the timeline stays visible */
     .sheet.rec-float { padding: 0 12px 8px; }
@@ -615,10 +715,10 @@
   }
   .no-clips .dock-island { display: none; }
   .dock-btn {
-    flex: 1 1 0; min-width: 0;
+    flex: 1 1 0; min-width: 0; min-height: 52px;
     background: transparent; border: none; color: var(--sub);
-    padding: 5px 1px; border-radius: 12px;
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 6px 1px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     font-size: 10px; font-weight: 600; cursor: pointer; font-family: inherit;
     white-space: nowrap;
   }
@@ -641,6 +741,11 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   }
   .toast.show { opacity: 1; }
+  .toast.long {
+    white-space: normal; line-height: 1.45; text-align: center;
+    border-radius: 16px; max-width: min(360px, calc(100vw - 28px));
+    padding: 10px 14px;
+  }
   .modal-bg {
     position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
     display: none; align-items: center; justify-content: center; padding: 20px; z-index: 100;
@@ -653,119 +758,539 @@
     overflow: hidden; margin: 14px 0 8px;
   }
   .prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width .12s; }
+
+  /* ============================================================
+     CapCut-style shell v3 — pure black, no floating islands
+     ============================================================ */
+  :root {
+    --bg: #000000;
+    --capcut-blue: #00d4d8;
+    --panel: #121214;
+    --panel-2: #1b1d22;
+    --line: #1b1b1e;
+    --line-2: #2a2c31;
+    --text: #f4f5f7;
+    --sub: #9aa0aa;
+  }
+  html, body { background: #000; }
+  .app {
+    display: flex; flex-direction: column;
+    height: 100vh; height: -webkit-fill-available; height: 100dvh;
+    width: 100%; padding: 0 0 calc(64px + env(safe-area-inset-bottom)); gap: 0; background: #000;
+  }
+  @supports (height: 100dvh) { .app { height: 100dvh; } }
+
+  /* ---- top bar ---- */
+  .topbar {
+    flex: none; position: relative; z-index: 30;
+    display: flex; align-items: center; gap: 4px;
+    height: calc(48px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 8px 0 4px;
+    background: #000; border: none; border-radius: 0; box-shadow: none;
+  }
+  .tb-title { display: none; }
+  .close-btn { color: #fff; }
+  .close-btn svg { width: 20px; height: 20px; }
+  .top-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .res-chip {
+    position: relative; height: 34px; padding: 0 8px 0 11px;
+    background: #1b1b1f; border: none; border-radius: 8px;
+    color: #fff; font-family: inherit; font-size: 12.5px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  }
+  .res-chip::before { content: ""; position: absolute; inset: -5px -2px; }
+  .res-chip:active { background: #26262b; }
+  .res-chip svg { width: 10px; height: 10px; color: #b9bcc4; }
+  .export-circle {
+    position: relative; width: 74px; height: 34px; border-radius: 8px;
+    background: var(--capcut-blue); color: #04191a; border: none; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: inherit; font-size: 13px; font-weight: 800; padding: 0;
+    letter-spacing: -0.02em;
+  }
+  .export-circle::before { content: ""; position: absolute; inset: -5px; }
+  .export-circle:active { transform: scale(0.96); filter: brightness(1.06); }
+  .export-circle svg { display: none; }
+  .export-circle:disabled { opacity: 0.4; }
+
+  /* ---- preview stage ---- */
+  .stage {
+    flex: 1 1 auto; min-height: 0; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    background: #000; padding: 0; overflow: hidden;
+  }
+  .canvas-frame {
+    border-radius: 2px; border: none; box-shadow: none;
+    overflow: hidden; touch-action: none;
+  }
+  .empty-overlay {
+    background: #0a0a0b;
+    gap: 10px; padding: 22px;
+  }
+  .empty-art { color: #fff; opacity: 0.9; }
+  .empty-art svg { width: 40px; height: 40px; }
+  .empty-title { font-size: 15.5px; color: #fff; }
+  .empty-sub { font-size: 12px; color: #8b8f98; max-width: 250px; }
+  .primary-pill { background: var(--capcut-blue); color: #fff; }
+  .empty-steps { color: #5b5f68; }
+
+  /* ---- transport ---- */
+  .transport {
+    flex: none; height: 44px; display: grid;
+    grid-template-columns: 1fr auto 1fr; align-items: center;
+    padding: 0 4px; background: #000;
+  }
+  .transport-left { display: flex; align-items: center; justify-content: flex-start; }
+  .transport-left .icon-btn { width: 44px; height: 44px; color: #e9eaee; }
+  .transport-mid { display: flex; align-items: center; justify-content: center; }
+  .play-btn { width: 44px; height: 44px; color: #fff; }
+  .play-btn svg { width: 24px; height: 24px; }
+  .transport-right { display: flex; align-items: center; justify-content: flex-end; }
+  .transport-right .icon-btn { width: 44px; height: 44px; color: #e9eaee; }
+  .transport-right .icon-btn svg { width: 20px; height: 20px; }
+  .transport-right .icon-btn:disabled { opacity: 0.26; }
+
+  /* ---- timeline ---- */
+  .timeline {
+    flex: none; height: clamp(226px, 36dvh, 340px); position: relative;
+    background: #000; border-top: 1px solid #16171b; overflow: hidden;
+  }
+  .tl-wrap { position: absolute; inset: 0; }
+  .tl-viewport {
+    position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    overscroll-behavior: contain;
+  }
+  .tl-viewport::-webkit-scrollbar { display: none; }
+  .tl-content {
+    position: relative; padding-left: 50%; padding-right: 50%;
+    min-height: 100%; display: flex; flex-direction: column; gap: 0;
+  }
+  .ruler { height: 24px; border-bottom: none; }
+  .tl-time {
+    position: absolute; left: 10px; top: 4px; z-index: 29;
+    display: flex; align-items: baseline; gap: 4px;
+    background: #000; padding-right: 8px;
+    font-family: "Pretendard", -apple-system, sans-serif;
+    font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap;
+    pointer-events: none;
+  }
+  .tl-time em { font-style: normal; color: #6f737c; font-weight: 700; }
+  .tick { background: #2b2d33; top: 4px; }
+  .tick.minor { background: #1c1e22; top: 10px; }
+  .tick-lbl { top: 4px; font-size: 10px; color: #8c9099; font-weight: 600; }
+  .tick-dot { position: absolute; top: 4px; width: 3px; height: 3px; border-radius: 50%; background: #565a62; }
+  .playhead {
+    position: absolute; top: 20px; bottom: 0; left: 50%; width: 2px; margin-left: -1px;
+    background: #fff; z-index: 24; pointer-events: none; box-shadow: none;
+  }
+  .playhead-cap {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 9px; height: 9px; border-radius: 2px; background: #fff;
+    box-shadow: none;
+  }
+  .track-row { position: relative; flex: none; margin: 0 0 5px; }
+  .track-row.video-track { height: 56px; margin-top: 2px; }
+  .track-row.voice-track { height: 32px; margin-top: 8px; }
+  .track-row.sub-track { height: 26px; }
+  .track-row.bgm-track { display: none; }
+  .tl-gutter {
+    position: absolute; left: 0; top: 24px; bottom: 0; width: 64px; z-index: 27;
+    background: #000; pointer-events: none;
+    display: flex; flex-direction: column;
+    box-shadow: 8px 0 12px rgba(0,0,0,0.85);
+  }
+  .tg-row { display: flex; align-items: center; justify-content: center; flex: none; }
+  .tg-video { height: 58px; margin-top: 2px; }
+  .tg-audio { height: 32px; margin-top: 8px; }
+  .tg-text { height: 26px; margin-top: 5px; }
+  .tg-audio, .tg-icon { pointer-events: auto; }
+  .tg-audio {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; padding: 0 2px; width: 62px; min-height: 44px;
+    background: transparent; border: none; color: #e9eaee; cursor: pointer;
+    font-family: inherit;
+  }
+  .tg-audio svg { width: 19px; height: 19px; flex: none; }
+  .tg-audio span { font-size: 8.5px; line-height: 1.15; color: #c9ccd3; font-weight: 600; text-align: center; }
+  .tg-audio:active { opacity: .6; }
+  .tg-audio.muted { color: #ff5b6e; }
+  .tg-audio.muted span { color: #ff8b96; }
+  .tg-icon {
+    width: 30px; height: 26px; border-radius: 6px; border: none;
+    background: #1c1c1e; color: #e0e2e7; display: inline-flex;
+    align-items: center; justify-content: center; padding: 0; cursor: pointer;
+  }
+  .tg-icon::before { content: ""; position: absolute; width: 44px; height: 44px; }
+  .tg-icon { position: relative; }
+  .tg-icon svg { width: 15px; height: 15px; }
+  .tg-t { font-size: 14px; font-weight: 700; line-height: 1; }
+  .tg-icon:active { background: #26262a; }
+  .tl-zoom {
+    position: absolute; right: 8px; bottom: 10px; z-index: 26;
+    display: flex; align-items: center; gap: 0;
+  }
+  .tl-zoom button {
+    width: 44px; height: 44px; padding: 0; border: none; border-radius: 10px;
+    background: rgba(10, 11, 13, 0.66); color: #cfd2d8;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .tl-zoom button::before { content: ""; position: absolute; width: 44px; height: 44px; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .tl-zoom button { position: relative; }
+  .tl-zoom button svg { width: 15px; height: 15px; }
+  .tl-zoom button:active { background: #1d1f24; }
+  .tl-empty {
+    top: 90px; font-size: 11.5px; color: #5c6069; padding: 0 24px;
+  }
+
+  .v-clip {
+    height: 56px; border-radius: 2px;
+    border: 1px solid #2c2e34; background: #101114;
+    overflow: visible;
+  }
+  .v-clip.selected { border: 2px solid #fff; box-shadow: none; }
+  .v-clip.selected::after { display: none; }
+  .v-strip { border-radius: 0; }
+  .v-badge { left: 6px; bottom: 3px; font-size: 9px; }
+  .trim-handle {
+    top: -4px; bottom: -4px; width: 10px; border-radius: 2px;
+    background: #fff; color: #111; box-shadow: 0 1px 4px rgba(0,0,0,.6);
+  }
+  .trim-handle.left { left: -6px; }
+  .trim-handle.right { right: -6px; }
+  .trim-handle::before { left: -18px; right: -18px; top: -7px; bottom: -7px; }
+  .trim-handle::after {
+    width: 2px; height: 17px; border-radius: 1px;
+    background: #101114; box-shadow: 3px 0 0 #101114, -3px 0 0 #101114;
+  }
+  .tr-badge {
+    left: 0; top: 0; transform: translate(-50%, -50%);
+    width: 22px; height: 22px; border-radius: 5px; bottom: auto; right: auto;
+    background: #ffffff; border: none; color: #16171b; z-index: 40;
+  }
+  .tr-badge::before { inset: -13px; }
+  .tr-badge svg { width: 12px; height: 12px; }
+  .tr-badge.on { background: var(--capcut-blue); border-color: var(--capcut-blue); color: #fff; }
+  .v-clip.selected .tr-badge { display: none; }
+
+  .sub-block {
+    top: 0; bottom: 0; height: 26px; border-radius: 3px;
+    background: rgba(61, 123, 255, 0.30); border: 1px solid rgba(255,255,255,0.20);
+    font-size: 10px; padding: 0 6px;
+  }
+  .sub-block::before { top: -9px; bottom: -9px; }
+  .sub-block.selected { border-color: #fff; background: rgba(61,123,255,0.5); }
+  .voice-block, .bgm-block {
+    top: 0; bottom: 0; height: 32px; border-radius: 3px;
+    font-size: 9.5px; padding: 0 6px; gap: 4px;
+  }
+  .bgm-block { height: 32px; background: rgba(31,91,120,0.72); border: 1px solid rgba(53,181,229,0.45); color: #d8f4ff; }
+  .voice-block {
+    background: #1f5b78; border: 1px solid rgba(53, 181, 229, 0.55);
+    color: #eaf9ff; font-weight: 600;
+  }
+  .voice-block::before { display: none; }
+  .voice-block canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .95; pointer-events: none; border-radius: 3px; }
+  .voice-block > span { position: relative; z-index: 2; text-shadow: 0 1px 2px rgba(0,0,0,.65); }
+  .voice-block.selected { border-color: #fff; background: #276c8d; }
+  .voice-block::before, .bgm-block::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+  .track-add {
+    position: absolute; left: 0; top: 0; height: 100%;
+    padding: 0 12px; border-radius: 3px;
+    background: #1c1c1e; color: #d3d6dc; border: none;
+    font-family: inherit; font-size: 11.5px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    cursor: pointer; z-index: 5;
+  }
+  .track-add::before { content: ""; position: absolute; inset: -9px 0; }
+  .track-add svg { width: 14px; height: 14px; }
+  .track-add:active { background: #26262a; }
+  .add-clip {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 40px; height: 40px; border-radius: 7px;
+    background: #fff; color: #0b0b0c; border: none;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 6; padding: 0;
+  }
+  .add-clip::before { content: ""; position: absolute; inset: -2px; }
+  .add-clip svg { width: 20px; height: 20px; stroke-width: 2.4; }
+  .add-clip:active { transform: translateY(-50%) scale(.94); }
+  .rec-live-block { top: 0; height: 32px; border-radius: 3px; background: #1f5b78; border-color: rgba(53,181,229,.8); }
+
+  /* ---- bottom toolbar ---- */
+  .toolbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: #121214; border-top: none;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  body.panel-open .tool-row { display: none; }
+  .tool-row {
+    display: flex; align-items: stretch; gap: 2px;
+    height: 64px; padding: 2px 6px;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none; touch-action: pan-x;
+  }
+  .tool-row::-webkit-scrollbar { display: none; }
+  .tool-row .dock-btn {
+    flex: 0 0 68px; width: 68px; min-width: 0; min-height: 54px;
+    background: transparent; border: none; color: #c9ccd3;
+    padding: 4px 1px; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    font-size: 10px; font-weight: 600; white-space: nowrap;
+    font-family: inherit; cursor: pointer;
+  }
+  .tool-row .dock-btn svg { width: 24px; height: 24px; stroke-width: 1.6; }
+  .tool-row .dock-btn:active { background: #14161a; transform: scale(0.98); }
+  .tool-row .dock-btn.active { color: var(--capcut-blue); }
+  .tool-row .dock-btn.danger { color: #ff5b6e; }
+  .tool-row .dock-btn.back { flex: 0 0 44px; width: 44px; color: #fff; }
+  .tool-row .dock-btn.back svg { width: 24px; height: 24px; }
+  .no-clips .toolbar { display: none; }
+
+  /* detail panel lives inside the toolbar, never over the timeline */
+  #sheet {
+    display: none; position: fixed; left: 0; right: 0; bottom: env(safe-area-inset-bottom);
+    z-index: 41; max-height: 244px;
+    border-radius: 16px 16px 0 0; padding: 3px 12px 8px;
+    background: #1a1a1d; box-shadow: 0 -10px 30px rgba(0,0,0,.55); border: none;
+    flex-direction: column;
+  }
+  #sheet.open { display: block; animation: panelIn 0.16s ease-out; border-radius: 16px 16px 0 0; }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #sheet .sheet-grip { display: none; }
+  #sheet .sheet-head { height: 46px; padding: 0; gap: 6px; }
+  .panel-back {
+    width: 44px; height: 44px; margin-left: -10px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; border: none; color: #fff; cursor: pointer;
+  }
+  .panel-back svg { width: 22px; height: 22px; }
+  .panel-back:active { opacity: 0.6; }
+  #sheet .sheet-body {
+    max-height: 154px; overflow-y: auto; padding-bottom: 4px;
+    overscroll-behavior: contain; touch-action: pan-y;
+  }
+  #sheet .chip-group { gap: 5px; }
+  #sheet .seg-chip { height: 44px; }
+  #sheet .row { margin-bottom: 5px; }
+  #sheet .row input[type="range"] { height: 48px; }
+  #sheet .hint { margin-top: 2px; }
+  #sheet.rec-panel { padding-top: 2px; }
+  #sheet.rec-panel { max-height: 300px; }
+  #sheet.rec-panel .sheet-body { max-height: 252px; overflow-y: auto; }
+  #sheet.rec-panel .sheet-head { height: 46px; }
+  #sheet .rec-head-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; background: none; border: none; color: #e8eaee; font-family: inherit; font-size: 13px; font-weight: 600; }
+  #sheet .rec-head-btn.danger { color: #e8eaee; }
+  #sheet .rec-head-title { flex: 1; text-align: center; font-size: 15px; font-weight: 700; color: #fff; }
+  #sheet .rec-check { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; color: #fff; padding: 0; }
+  #sheet .rec-check svg { width: 24px; height: 24px; }
+  #sheet .sheet-tabs.compact .sheet-tab { height: 44px; padding: 0 9px; }
+  #sheet .sheet-tabs { padding: 1px; }
+  #sheet .rec-center { gap: 3px; padding: 0; }
+  #sheet .rec-mic-btn { width: 72px; height: 72px; }
+  #sheet .rec-mic-btn svg { width: 27px; height: 27px; }
+  #sheet .rec-time-big { font-size: 17px; }
+  #sheet .rec-sheet-wave { height: 22px; margin: 1px 0 0; }
+  #sheet .rec-mute-row { margin: 0 0 2px; }
+
+  /* ---- modals / toast ---- */
+  .toast {
+    bottom: calc(64px + env(safe-area-inset-bottom) + var(--dock-h, 60px) + 8px);
+    background: rgba(28, 29, 34, 0.97); border-color: #3a3c43;
+  }
+  .modal-card { background: #17181d; border: 1px solid #2b2d33; box-shadow: 0 16px 50px rgba(0,0,0,.7); }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  .modal-actions button { font-family: inherit; }
+  .btn-ghost {
+    height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #34363d;
+    background: transparent; color: #d9dbe1; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn-primary {
+    height: 44px; padding: 0 18px; border-radius: 10px; border: none;
+    background: var(--capcut-blue); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .btn-danger {
+    height: 44px; padding: 0 18px; border-radius: 10px; border: none;
+    background: #ff4d5e; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+
+
+  /* ---- CapCut recording sheet (3-zone header + mic row) ---- */
+  #sheet .rec-head-btn {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 78px; min-height: 44px;
+    padding: 0 2px; background: none; border: none; color: #e8eaee;
+    font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  #sheet .rec-head-btn svg { width: 18px; height: 18px; flex: none; }
+  #sheet .rec-head-btn:active { opacity: .6; }
+  #sheet .rec-head-title { flex: 1; text-align: center; font-size: 15px; font-weight: 700; color: #fff; white-space: nowrap; }
+  #sheet .rec-check {
+    width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    background: none; border: none; color: #fff; padding: 0; cursor: pointer;
+  }
+  #sheet .rec-check svg { width: 24px; height: 24px; }
+  #sheet .rec-check:active { opacity: .6; }
+  .rec-top {
+    display: grid; grid-template-columns: 1fr auto 1fr;
+    align-items: center; justify-items: center; gap: 4px;
+    padding: 2px 0 0;
+  }
+  .rec-side {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; min-width: 64px; min-height: 44px; padding: 2px;
+    background: none; border: none; color: #d9dbe1; font-family: inherit; cursor: pointer;
+  }
+  .rec-side .rec-side-ico {
+    display: flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; font-size: 19px; line-height: 1;
+  }
+  .rec-side .rec-side-ico svg { width: 23px; height: 23px; }
+  .rec-side .rec-side-lbl { font-size: 9.5px; color: #c2c5cc; white-space: nowrap; font-weight: 600; }
+  .rec-side.on { color: var(--capcut-blue); }
+  .rec-side.on .rec-side-lbl { color: #e9eaee; }
+  .rec-side:active { opacity: .65; }
+  .rec-top .rec-mic-btn { justify-self: center; }
+  #sheet.rec-panel .rec-mic-hint { margin-top: 4px; font-size: 12px; color: #c9ccd3; }
+  #sheet.rec-panel .rec-file-row { margin-top: 4px; }
+  #sheet.rec-panel .rec-time-big { text-align: center; margin-top: 2px; }
+
+  @media (min-width: 880px) {
+    body { background: #050505; }
+    .app { max-width: 560px; margin: 0 auto; box-shadow: 0 0 80px rgba(0,0,0,.8); }
+    .toolbar { left: 50%; right: auto; width: 560px; margin-left: -280px; }
+    #sheet { left: 50%; right: auto; width: 560px; margin-left: -280px; }
+  }
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <!-- Top island -->
-  <header class="island topbar">
-    <div class="brand">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3" y="5" width="18" height="14" rx="3" fill="currentColor" fill-opacity="0.22"/>
-        <path d="M10 9.5L15 12L10 14.5V9.5Z" fill="currentColor"/>
-      </svg>
-      <span class="brand-name">컷스튜디오</span>
-      <span class="engine-tag" id="engineTag">WebCodecs</span>
-    </div>
+  <!-- CapCut-style top bar: close left, resolution + export right -->
+  <header class="topbar" id="topbar">
+    <button type="button" class="tb-icon close-btn" id="newProjectBtn" aria-label="닫기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <span id="engineTag" hidden></span>
     <div class="top-right">
-      <button type="button" class="tb-icon" id="undoBtn" aria-label="실행 취소" title="실행 취소" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 9h10.5a5.5 5.5 0 010 11H10"/>
-          <path d="M9.6 4.4L4 9l5.6 4.6z" fill="currentColor" fill-opacity="0.35" stroke="none"/>
-        </svg>
+      <button type="button" class="res-chip" id="ratioBtn" aria-label="해상도와 프레임">
+        <span id="ratioLbl">1080p</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </button>
-      <button type="button" class="tb-icon" id="redoBtn" aria-label="다시 실행" title="다시 실행" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 9H9.5a5.5 5.5 0 000 11H14"/>
-          <path d="M14.4 4.4L20 9l-5.6 4.6z" fill="currentColor" fill-opacity="0.35" stroke="none"/>
-        </svg>
-      </button>
-      <button type="button" class="pill-btn" id="ratioBtn" aria-label="화면 비율 변경">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="2" fill="currentColor" fill-opacity="0.2"/></svg>
-        <span id="ratioLbl">9:16</span>
-      </button>
-      <button type="button" class="export-pill" id="exportBtn" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
-        <span id="exportLbl">내보내기</span>
-      </button>
+      <button type="button" class="export-circle" id="exportBtn" aria-label="내보내기" disabled>내보내기</button>
     </div>
   </header>
 
-  <div class="workspace">
-    <!-- Preview stage -->
-    <section class="island stage-island" id="stage">
-      <div class="canvas-frame" id="canvasFrame">
-        <canvas id="previewCanvas" width="540" height="960"></canvas>
-        <div class="rec-countdown" id="recCountdown" hidden>
-          <div class="rec-count-num" id="recCountNum">3</div>
-          <div class="rec-count-cap">곧 녹음이 시작돼요</div>
-          <button type="button" class="rec-count-cancel" id="recCountCancel">취소</button>
-        </div>
+  <!-- preview stage -->
+  <section class="stage" id="stage">
+    <div class="canvas-frame" id="canvasFrame">
+      <canvas id="previewCanvas" width="540" height="960"></canvas>
+      <div class="rec-countdown" id="recCountdown" hidden>
+        <div class="rec-count-num" id="recCountNum">3</div>
+        <div class="rec-count-cap">곧 녹음이 시작돼요</div>
+        <button type="button" class="rec-count-cancel" id="recCountCancel">취소</button>
       </div>
-      <div class="rec-badge" id="recBadge"><i></i><span id="recBadgeTime">00:00.0</span></div>
-      <div class="empty-overlay" id="emptyOverlay">
-        <div class="empty-art">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="4" width="20" height="16" rx="3" fill="currentColor" fill-opacity="0.16"/>
-            <path d="M12 9v6M9 12h6"/>
-          </svg>
-        </div>
-        <div class="empty-title">영상·사진을 불러와 편집을 시작하세요</div>
-        <div class="empty-sub">중앙 플레이헤드에 맞춰 타임라인을 밀며 자르고, 자막은 화면에서 손가락으로 끌어 배치할 수 있어요.</div>
-        <button type="button" class="primary-pill" id="emptyAddBtn">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-          클립 불러오기
-        </button>
-        <div class="empty-steps">기기 안에서만 처리되고 밖으로 전송되지 않아요</div>
+    </div>
+    <div class="rec-badge" id="recBadge"><i></i><span id="recBadgeTime">00:00.0</span></div>
+    <div class="empty-overlay" id="emptyOverlay">
+      <div class="empty-art">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="3" fill="currentColor" fill-opacity="0.14"/>
+          <path d="M12 9v6M9 12h6"/>
+        </svg>
       </div>
-    </section>
+      <div class="empty-title">영상·사진을 불러와 편집을 시작하세요</div>
+      <div class="empty-sub">중앙 재생선에 맞춰 타임라인을 밀며 자르고, 자막은 화면에서 손가락으로 끌어 배치할 수 있어요.</div>
+      <button type="button" class="primary-pill" id="emptyAddBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        클립 불러오기
+      </button>
+      <div class="empty-steps">기기 안에서만 처리되고 밖으로 전송되지 않아요</div>
+    </div>
+  </section>
 
-    <!-- Context sheet (bottom sheet on phones, side panel on wide screens) -->
-    <aside class="island sheet" id="sheet" aria-hidden="true"></aside>
-
-    <!-- Timeline -->
-    <section class="island timeline-island">
-      <div class="transport-bar">
-        <div class="t-left">
-          <button type="button" class="icon-btn play-btn" id="playBtn" aria-label="재생">
-            <svg id="playIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6,4 19,12 6,20" fill="currentColor" fill-opacity="0.25"/></svg>
-          </button>
-          <div class="time-readout" id="timeReadout">00:00.0 <span>/ 00:00.0</span></div>
-        </div>
-        <div class="t-right">
-          <button type="button" class="icon-btn" id="framePrev" aria-label="한 프레임 이전">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M18 6l-7 6 7 6z" fill="currentColor" fill-opacity="0.22"/></svg>
-          </button>
-          <button type="button" class="icon-btn" id="frameNext" aria-label="한 프레임 다음">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14"/><path d="M6 6l7 6-7 6z" fill="currentColor" fill-opacity="0.22"/></svg>
-          </button>
-          <button type="button" class="icon-btn" id="zoomOut" aria-label="타임라인 축소">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" fill="currentColor" fill-opacity="0.16"/><path d="M7.5 10.5h6M15.5 15.5L21 21"/></svg>
-          </button>
-          <button type="button" class="icon-btn" id="zoomIn" aria-label="타임라인 확대">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5" fill="currentColor" fill-opacity="0.16"/><path d="M10.5 7.5v6M7.5 10.5h6M15.5 15.5L21 21"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="tl-wrap" id="tlWrap">
-        <div class="tl-viewport" id="tlViewport">
-          <div class="tl-content" id="tlContent">
-            <div class="ruler" id="tlRuler"></div>
-            <div class="track-row" id="videoTrack"></div>
-            <div class="track-row voice-track" id="voiceTrack"></div>
-            <div class="track-row sub-track" id="subTrack"></div>
-            <div class="track-row bgm-track" id="bgmTrack"></div>
-          </div>
-        </div>
-        <div class="playhead"><span class="playhead-cap"></span></div>
-        <div class="tl-empty" id="tlEmpty">영상·사진을 추가하면 여기에 클립이 표시돼요</div>
-      </div>
-    </section>
+  <!-- transport: time / play / undo-redo + fullscreen -->
+  <div class="transport" id="transportBar">
+    <div class="transport-left">
+      <button type="button" class="icon-btn" id="fullscreenBtn" aria-label="전체화면">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
+      </button>
+    </div>
+    <div class="transport-mid">
+      <button type="button" class="icon-btn play-btn" id="playBtn" aria-label="재생">
+        <svg id="playIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6,4 19,12 6,20" fill="currentColor" fill-opacity="0.25"/></svg>
+      </button>
+    </div>
+    <div class="transport-right">
+      <button type="button" class="icon-btn" id="undoBtn" aria-label="실행 취소" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h10.5a5.5 5.5 0 010 11H10"/><path d="M9.6 4.4L4 9l5.6 4.6z" fill="currentColor" fill-opacity="0.3" stroke="none"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="redoBtn" aria-label="다시 실행" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 9H9.5a5.5 5.5 0 000 11H14"/><path d="M14.4 4.4L20 9l-5.6 4.6z" fill="currentColor" fill-opacity="0.3" stroke="none"/></svg>
+      </button>
+    </div>
   </div>
 
-  <!-- Bottom context dock -->
-  <nav class="island dock-island" id="dockBar"></nav>
+  <!-- timeline -->
+  <section class="timeline" id="timeline">
+    <div class="tl-wrap" id="tlWrap">
+      <div class="tl-time" id="timeReadout">00:00 <em>/ 00:06</em></div>
+      <div class="tl-viewport" id="tlViewport">
+        <div class="tl-content" id="tlContent">
+          <div class="ruler" id="tlRuler"></div>
+          <div class="track-row video-track" id="videoTrack"></div>
+          <div class="track-row voice-track" id="voiceTrack"></div>
+          <div class="track-row sub-track" id="subTrack"></div>
+        </div>
+      </div>
+      <div class="tl-gutter">
+        <div class="tg-row tg-video">
+          <button type="button" class="tg-audio" id="muteBtn" aria-label="원본 소리 켜기/끄기" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="currentColor" fill-opacity="0.25"/><path d="M17.5 8.5a5 5 0 010 7"/></svg>
+            <span>클립<br>오디오</span>
+          </button>
+        </div>
+        <div class="tg-row tg-audio"><button type="button" class="tg-icon" data-act="audioMenu" aria-label="오디오 트랙">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18V6l9-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="15.5" cy="16" r="2.5"/></svg>
+        </button></div>
+        <div class="tg-row tg-text"><button type="button" class="tg-icon" data-act="addText" aria-label="텍스트 트랙">
+          <span class="tg-t">T</span>
+        </button></div>
+      </div>
+      <div class="playhead"><span class="playhead-cap"></span></div>
+      <div class="tl-zoom">
+        <button type="button" id="framePrev" aria-label="한 프레임 이전">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M18 6l-7 6 7 6z" fill="currentColor" fill-opacity="0.25"/></svg>
+        </button>
+        <button type="button" id="frameNext" aria-label="한 프레임 다음">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5v14"/><path d="M6 6l7 6-7 6z" fill="currentColor" fill-opacity="0.25"/></svg>
+        </button>
+        <button type="button" id="zoomOut" aria-label="타임라인 축소">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+        </button>
+        <button type="button" id="zoomIn" aria-label="타임라인 확대">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <div class="tl-empty" id="tlEmpty">영상·사진을 추가하면 여기에 클립이 표시돼요</div>
+    </div>
+  </section>
+
+  <!-- hierarchical bottom toolbar -->
+  <nav class="toolbar" id="toolbar">
+    <div class="tool-panel" id="sheet" aria-hidden="true"></div>
+    <div class="tool-row" id="dockBar"></div>
+  </nav>
+</div>
+
+<div class="modal-bg" id="confirmModal">
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <h3 id="confirmTitle">새 프로젝트</h3>
+    <div id="confirmDesc" style="font-size:12px;color:var(--sub);line-height:1.55">지금 편집 중인 내용이 모두 사라져요.</div>
+    <div class="modal-actions">
+      <button type="button" class="btn-ghost" id="confirmCancel">취소</button>
+      <button type="button" class="btn-danger" id="confirmOk">새로 시작</button>
+    </div>
+  </div>
 </div>
 
 <div id="mediaPool" aria-hidden="true"></div>
@@ -853,19 +1378,24 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
    only. Removed when the clip is deleted. */
 function createVideoEl(url) {
   const v = document.createElement('video');
+  /* iOS Safari reads these attributes only when they are set before the
+     source is assigned, so they all go first. */
+  v.muted = true;
+  v.defaultMuted = true;
+  v.playsInline = true;
+  v.autoplay = false;
+  v.preload = 'auto';
   v.setAttribute('playsinline', '');
   v.setAttribute('webkit-playsinline', '');
   v.setAttribute('muted', '');
   v.setAttribute('preload', 'auto');
-  v.playsInline = true;
-  v.muted = true;
-  v.preload = 'auto';
+  try { v.setAttribute('x-webkit-airplay', 'deny'); } catch {}
   v.disableRemotePlayback = true;
   v.loop = false;
-  try { v.setAttribute('x-webkit-airplay', 'deny'); } catch {}
   v.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px;opacity:0.01;';
-  v.src = url;
+  /* Attach before assigning src: iOS will not decode a detached <video>. */
   mediaPool.appendChild(v);
+  v.src = url;
   try { v.load(); } catch {}
   return v;
 }
@@ -926,7 +1456,8 @@ const ICONS = {
   vol: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="currentColor" fill-opacity="0.22"/><path d="M17.5 8.5a5 5 0 010 7"/></svg>`,
   dup: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" fill-opacity="0.22"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg>`,
   del: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13" fill="currentColor" fill-opacity="0.2"/></svg>`,
-  text: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="14" rx="3" fill="currentColor" fill-opacity="0.2"/><path d="M8 9h8M12 9v6"/></svg>`,
+  text: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 6.5V5h14v1.5M12 5v14M9 19h6"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="2.6"/><circle cx="7" cy="17" r="2.6"/><path d="M9.2 8.7L20 19M20 5L9.2 15.3"/></svg>`,
   filter: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9.5" cy="10.5" r="5" fill="currentColor" fill-opacity="0.22"/><circle cx="14.5" cy="13.5" r="5"/></svg>`,
   audio: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="17" r="3" fill="currentColor" fill-opacity="0.25"/><circle cx="17" cy="15" r="3" fill="currentColor" fill-opacity="0.25"/><path d="M11 17V6l9-2v11"/></svg>`,
   mic: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" fill-opacity="0.24"/><path d="M5.5 11a6.5 6.5 0 0013 0"/><path d="M12 17.5V21M9 21h6"/></svg>`,
@@ -947,7 +1478,8 @@ const ICONS = {
 const RATIOS = [
   { label: '9:16', w: 540, h: 960 },
   { label: '16:9', w: 960, h: 540 },
-  { label: '1:1', w: 720, h: 720 }
+  { label: '1:1', w: 720, h: 720 },
+  { label: '4:5', w: 720, h: 900 }
 ];
 const FILTERS = [
   { id: 'none', name: '원본', css: 'none' },
@@ -970,6 +1502,11 @@ const TRANS_NAME = (id) => (TRANSITIONS.find((t) => t.id === id) || TRANSITIONS[
 /* ---------- state ---------- */
 let ratioIdx = 0;
 let pxPerSec = 52;
+let projectMuted = false;      // timeline 🔇: mutes every original clip sound
+let toolGroup = 'main';        // main | edit | audio | text | ratio
+let lastSelKey = 'null:null';
+let exportRes = 1080;          // 720 | 1080
+let exportFps = 30;            // 24 | 30 | 60
 let clips = [];          // {id, kind:'video'|'image', ...}
 let subtitles = [];
 let voiceClips = [];     // {id, name, buffer, start, offset, dur, volume}
@@ -998,23 +1535,26 @@ const dockEl = $('#dockBar');
 
 /* ---------- helpers ---------- */
 let toastTimer = 0;
+function placeToast() {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  if (activeSheet && sheetEl.classList.contains('open') && window.innerWidth < 880) {
+    const top = sheetEl.getBoundingClientRect().top;
+    t.style.bottom = Math.max(14, window.innerHeight - top + 10) + 'px';
+  } else {
+    t.style.bottom = '';
+  }
+}
 function showToast(msg) {
   const t = $('#toast');
   t.textContent = msg;
-  const place = () => {
-    if (activeSheet && sheetEl.classList.contains('open')) {
-      const top = sheetEl.getBoundingClientRect().top;
-      t.style.bottom = Math.max(14, window.innerHeight - top + 10) + 'px';
-    } else {
-      t.style.bottom = '';
-    }
-  };
-  place();
-  requestAnimationFrame(place);
-  setTimeout(place, 220);
+  t.classList.toggle('long', String(msg).length > 26);
+  placeToast();
+  requestAnimationFrame(placeToast);
+  setTimeout(placeToast, 220);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
 function fmtTime(sec) {
@@ -1023,8 +1563,36 @@ function fmtTime(sec) {
   const s = (sec % 60).toFixed(1).padStart(4, '0');
   return String(m).padStart(2, '0') + ':' + s;
 }
+
+/* Light haptic tick on devices that support it (Android Chrome). iOS Safari
+   has no navigator.vibrate, so the call is skipped there. */
+let lastHapticAt = 0;
+function haptic(ms = 10) {
+  try {
+    if (typeof navigator.vibrate !== 'function') return;
+    const now = performance.now();
+    if (now - lastHapticAt < 60) return;
+    lastHapticAt = now;
+    navigator.vibrate(ms);
+  } catch {}
+}
 function clipLen(c) { return Math.max(0.1, (c.trimEnd - c.trimStart) / c.speed); }
 function totalDuration() { return clips.reduce((a, c) => a + clipLen(c), 0); }
+/* The project is as long as the video track or the last audio clip, whichever
+   runs longer: a voiceover may outlast the picture (CapCut lets it). */
+function projectDuration() {
+  let d = totalDuration();
+  for (const v of voiceClips) d = Math.max(d, v.start + v.dur);
+  if (rec.phase === 'recording') d = Math.max(d, rec.startTime + rec.elapsed + 0.5);
+  if (rec.phase === 'review' && rec.review) d = Math.max(d, rec.review.startAt + rec.review.dur);
+  return d;
+}
+function fmtClock(sec) {
+  sec = Math.max(0, sec || 0);
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
 
 function waitEvent(el, name, ms) {
   return new Promise((res) => {
@@ -1207,8 +1775,14 @@ function drawClipFrame(c, localTime, o = {}) {
     vw = src.naturalWidth; vh = src.naturalHeight;
   } else {
     src = c.video;
-    if (!src || src.readyState < 2 || !src.videoWidth) return;
-    vw = src.videoWidth; vh = src.videoHeight;
+    if (src && src.readyState >= 2 && src.videoWidth) {
+      vw = src.videoWidth; vh = src.videoHeight;
+    } else if (c.posterImg && c.posterImg.naturalWidth) {
+      /* the browser refused the file but Mediabunny managed a poster frame */
+      src = c.posterImg; vw = c.posterImg.naturalWidth; vh = c.posterImg.naturalHeight;
+    } else {
+      return;
+    }
   }
   const rot = ((c.rot || 0) % 360 + 360) % 360;
   const swap = rot === 90 || rot === 270;
@@ -1343,7 +1917,7 @@ function subBox(s) {
 }
 
 /* ---------- scroll / seek ---------- */
-function contentWidth() { return Math.max(4, totalDuration()) * pxPerSec; }
+function contentWidth() { return Math.max(4, projectDuration()) * pxPerSec; }
 
 function scrollToTime() {
   programmaticScroll = true;
@@ -1353,11 +1927,15 @@ function scrollToTime() {
 }
 
 function syncReadout() {
-  $('#timeReadout').innerHTML = `${fmtTime(globalTime)} <span>/ ${fmtTime(totalDuration())}</span>`;
+  const el = $('#timeReadout');
+  if (!el) return;
+  el.innerHTML = `${fmtClock(globalTime)} <em>/ ${fmtClock(projectDuration())}</em>`;
+  const pct = projectDuration() > 0 ? clamp(globalTime / projectDuration(), 0, 1) : 0;
+  el.title = Math.round(pct * 100) + '%';
 }
 
 async function seekGlobal(t, fromScroll = false) {
-  globalTime = clamp(t, 0, Math.max(0, totalDuration()));
+  globalTime = clamp(t, 0, Math.max(0, projectDuration()));
   syncReadout();
   if (!fromScroll) scrollToTime();
   const my = ++seekSeq;
@@ -1365,6 +1943,38 @@ async function seekGlobal(t, fromScroll = false) {
   await renderFrameAt(globalTime);
   if (my !== seekSeq) return;
 }
+
+/* two-finger pinch changes the timeline scale (CapCut). touch-action: pan-x
+   leaves pinch to us, so one finger still pans the scroll view natively. */
+(() => {
+  let pinch = null;
+  tlViewport.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2) return;
+    const [a, b2] = e.touches;
+    pinch = {
+      dist: Math.hypot(a.clientX - b2.clientX, a.clientY - b2.clientY),
+      px: pxPerSec
+    };
+  }, { passive: true });
+  tlViewport.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    const [a, b2] = e.touches;
+    const dist = Math.hypot(a.clientX - b2.clientX, a.clientY - b2.clientY);
+    if (!pinch.dist) return;
+    const next = clamp(Math.round(pinch.px * (dist / pinch.dist)), 22, 140);
+    if (next === pxPerSec) return;
+    const vr = tlViewport.getBoundingClientRect();
+    const cx = (a.clientX + b2.clientX) / 2 - vr.left;
+    const timeAt = (tlViewport.scrollLeft + cx) / pxPerSec;
+    pxPerSec = next;
+    renderTimeline();
+    tlViewport.scrollLeft = Math.max(0, timeAt * pxPerSec - cx);
+    e.preventDefault();
+  }, { passive: false });
+  const end = (e) => { if (!e.touches || e.touches.length < 2) pinch = null; };
+  tlViewport.addEventListener('touchend', end, { passive: true });
+  tlViewport.addEventListener('touchcancel', end, { passive: true });
+})();
 
 let scrollQueued = false;
 tlViewport.addEventListener('scroll', () => {
@@ -1705,7 +2315,7 @@ function applyPlayState(t) {
     const effectAudio = normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf;
     /* while dubbing, the project's own sound is muted so the speaker does not
        bleed into the microphone (프로젝트 음소거) */
-    const recMute = rec.phase === 'recording' && rec.muteProject;
+    const recMute = (rec.phase === 'recording' && rec.muteProject) || projectMuted;
     if (!playingClipIds.has(c.id)) {
       playingClipIds.add(c.id);
       try {
@@ -1740,9 +2350,9 @@ function primeVideosForPlayback(force = false) {
       const p = v.play();
       const restore = () => {
         try { v.pause(); } catch {}
-        v.muted = (rec.phase === 'recording' && rec.muteProject) ||
+        v.muted = projectMuted || (rec.phase === 'recording' && rec.muteProject) ||
           (normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf);
-        v.volume = (rec.phase === 'recording' && rec.muteProject) ? 0 : clamp(c.volume, 0, 1);
+        v.volume = (projectMuted || (rec.phase === 'recording' && rec.muteProject)) ? 0 : clamp(c.volume, 0, 1);
       };
       if (p && typeof p.then === 'function') p.then(restore).catch(restore);
       else restore();
@@ -1766,7 +2376,7 @@ function togglePlay() {
     setPlayIcon(true);
     return;
   }
-  if (globalTime >= totalDuration() - 0.04) globalTime = 0;
+  if (globalTime >= projectDuration() - 0.04) globalTime = 0;
   isPlaying = true;
   setPlayIcon(false);
   lastTick = performance.now();
@@ -1787,10 +2397,20 @@ function playLoop(now) {
   const dt = Math.min(0.08, (now - lastTick) / 1000);
   lastTick = now;
   globalTime += dt;
-  const total = totalDuration();
+  const total = projectDuration();
+  if (rec.phase === 'recording') {
+    /* the project grows with the take, so the clock keeps rolling past the
+       last clip (CapCut keeps recording over black) */
+    applyPlayState(globalTime);
+    drawComposition(globalTime);
+    syncReadout();
+    scrollToTime();
+    drawRecLive();
+    rafId = requestAnimationFrame(playLoop);
+    return;
+  }
   if (globalTime >= total) {
     globalTime = total;
-    if (rec.phase === 'recording') { stopVoiceRecording(); return; }
     isPlaying = false;
     pauseAllMedia();
     setPlayIcon(true);
@@ -1843,63 +2463,227 @@ function baseClip(fields) {
   }, fields);
 }
 
-/* Poll the element rather than trusting one event: iOS Safari sometimes never
-   fires loadedmetadata/canplay for files it is still preparing. */
+/* Poll the element and its events together: iOS Safari sometimes never fires
+   loadedmetadata/canplay for a file it is still preparing (iCloud download,
+   HEVC transcode), and sometimes fires error once and then recovers. */
+function videoDurationNow(v) {
+  const d = v.duration;
+  return (typeof d === 'number' && isFinite(d) && d > 0) ? d : 0;
+}
+
 function waitVideoReady(v, ms) {
   return new Promise((res) => {
     let settled = false;
+    let errCode = 0;
+    let kicked = false;
+    let reloaded = 0;
+    let infSeeked = false;
+    let iv = 0;
     const t0 = performance.now();
-    const finish = (ok) => {
+    const finish = (r) => {
       if (settled) return;
       settled = true;
       clearInterval(iv);
-      res(ok);
+      res(r);
     };
-    const iv = setInterval(() => {
+    /* automated tests can simulate a device whose <video> refuses the file */
+    if (window.__forceVideoFail) {
+      setTimeout(() => finish({ ok: false, code: 4 }), 150);
+      return;
+    }
+    const check = () => {
       if (settled) return;
-      if (v.error) { finish(false); return; }
-      if (v.readyState >= 1 && v.videoWidth > 0) {
-        if (isFinite(v.duration) && v.duration > 0) { finish(true); return; }
-        /* fragmented mp4 can report Infinity until it is seeked once */
-        if (v.duration === Infinity) { try { v.currentTime = 1e6; } catch {} }
+      const w = v.videoWidth || 0;
+      const h = v.videoHeight || 0;
+      const dur = videoDurationNow(v);
+      if (w > 0 && dur > 0) { finish({ ok: true, width: w, height: h, duration: dur }); return; }
+      /* metadata arrived but the first frame has not decoded yet: after a short
+         grace accept it so a slow decoder still yields a usable clip */
+      if (!w && dur > 0 && v.readyState >= 1 && performance.now() - t0 > 2500) {
+        finish({ ok: true, width: 0, height: 0, duration: dur, noFrame: true });
+        return;
       }
-      if (performance.now() - t0 > ms) finish(false);
-    }, 80);
-    v.addEventListener('loadedmetadata', () => {
-      if (v.videoWidth && isFinite(v.duration) && v.duration > 0) finish(true);
-    }, { once: true });
-    v.addEventListener('error', () => finish(false), { once: true });
+      if (v.duration === Infinity && v.readyState >= 1 && !infSeeked) {
+        /* fragmented MP4/MOV reports Infinity until it is seeked once */
+        infSeeked = true;
+        try { v.currentTime = 1e6; } catch {}
+      }
+      if (v.error) errCode = v.error.code || -1;
+      const el = performance.now() - t0;
+      if (el > ms) { finish({ ok: false, code: errCode }); return; }
+      if (!kicked && el > 1600 && v.readyState < 1) {
+        /* iOS ignores preload in Low Power Mode; a muted play() wakes loading */
+        kicked = true;
+        try {
+          const p = v.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => { try { v.pause(); } catch {} }).catch(() => {});
+          } else { try { v.pause(); } catch {} }
+        } catch {}
+      }
+    };
+    iv = setInterval(check, 90);
+    ['loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'durationchange', 'progress']
+      .forEach((n) => v.addEventListener(n, check));
+    v.addEventListener('error', () => {
+      errCode = (v.error && v.error.code) || -1;
+      /* one clean reload: an iCloud file often errors while it is materialising */
+      if (reloaded < 1 && performance.now() - t0 < ms - 900) {
+        reloaded++;
+        setTimeout(() => { try { v.load(); } catch {} }, 320);
+      } else {
+        finish({ ok: false, code: errCode });
+      }
+    });
+    check();
   });
 }
 
-function videoLoadErrorText(file) {
-  const ext = String((file && file.name) || '').split('.').pop().toLowerCase();
-  if (ext === 'mkv' || ext === 'avi' || ext === 'wmv' || ext === 'flv') {
+/* Read duration/size straight from the file header. Mediabunny demuxes without
+   the system decoder, so this still works for HEVC/QuickTime .MOV files (and
+   Dolby Vision HDR) that this browser's <video> refuses, and it can decode a
+   poster frame through WebCodecs when that is available. */
+async function probeVideoWithMediabunny(file, wantFrames = false) {
+  try {
+    await Promise.race([mbReady, new Promise((r) => setTimeout(r, 5000))]);
+    if (!mbMod || !mbMod.Input || !mbMod.BlobSource || !mbMod.ALL_FORMATS) return null;
+    const input = new mbMod.Input({ formats: mbMod.ALL_FORMATS, source: new mbMod.BlobSource(file) });
+    let canRead = true;
+    try { if (typeof input.canRead === 'function') canRead = await input.canRead(); } catch { canRead = true; }
+    if (!canRead) return null;
+    let vtrack = null;
+    try { vtrack = input.getPrimaryVideoTrack ? await input.getPrimaryVideoTrack() : null; } catch {}
+    let duration = 0;
+    try { duration = Number(await input.computeDuration()) || 0; } catch {}
+    if (!(duration > 0) && vtrack) {
+      try { duration = Number(await vtrack.computeDuration()) || 0; } catch {}
+    }
+    if (!(duration > 0) && vtrack && vtrack.getDurationFromMetadata) {
+      try { duration = Number(await vtrack.getDurationFromMetadata()) || 0; } catch {}
+    }
+    if (!(duration > 0)) return null;
+    let width = 0, height = 0;
+    if (vtrack) {
+      /* 1.25 exposes these as getters; older builds had async getters */
+      const read = async (prop, fn) => {
+        try {
+          if (vtrack[prop] !== undefined && vtrack[prop] !== null) return Number(vtrack[prop]) || 0;
+          if (typeof vtrack[fn] === 'function') return Number(await vtrack[fn]()) || 0;
+        } catch {}
+        return 0;
+      };
+      width = await read('displayWidth', 'getDisplayWidth');
+      height = await read('displayHeight', 'getDisplayHeight');
+      if (!width) {
+        width = await read('codedWidth', 'getCodedWidth');
+        height = await read('codedHeight', 'getCodedHeight');
+      }
+    }
+    let thumbs = [];
+    let decodable = false;
+    if (wantFrames && vtrack && mbMod.CanvasSink) {
+      try {
+        const sink = new mbMod.CanvasSink(vtrack, { width: 44, height: 72, fit: 'cover', poolSize: 1 });
+        const count = Math.min(6, Math.max(2, Math.round(duration / 1.2)));
+        for (let i = 0; i < count; i++) {
+          const t = Math.min(Math.max(0.02, duration - 0.05), Math.max(0.02, (duration / count) * (i + 0.5)));
+          const frame = await sink.getCanvas(t);
+          if (frame && frame.canvas) { thumbs.push(frame.canvas.toDataURL('image/jpeg', 0.55)); decodable = true; }
+        }
+      } catch (e) { console.warn('mediabunny frame probe failed', e && e.name); }
+    }
+    try { input.dispose && input.dispose(); } catch {}
+    return { duration, width, height, thumbs, poster: thumbs[0] || '', decodable };
+  } catch (e) {
+    console.warn('mediabunny metadata probe failed', e && e.name);
+    return null;
+  }
+}
+
+function loadPosterImage(dataUrl) {
+  return new Promise((res) => {
+    if (!dataUrl) { res(null); return; }
+    const img = new Image();
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; res(v); };
+    img.onload = () => fin(img);
+    img.onerror = () => fin(null);
+    img.src = dataUrl;
+    setTimeout(() => fin(img.complete && img.naturalWidth ? img : null), 4000);
+  });
+}
+
+function videoLoadErrorText(file, info) {
+  const name = (file && file.name) || '';
+  const ext = String(name).split('.').pop().toLowerCase();
+  const type = (file && file.type) || '';
+  const size = (file && file.size) || 0;
+  if (!size) {
+    return '파일이 비어 있어요 · iCloud에서 내려받는 중일 수 있어요. 잠시 뒤 다시 시도해 주세요';
+  }
+  if (/^(mkv|avi|wmv|flv|ts|m2ts)$/.test(ext)) {
     return '이 형식은 휴대폰에서 열 수 없어요 · MP4로 변환해 주세요';
   }
-  if (isIOS) {
-    return '이 영상을 읽지 못했어요 · 사진 앱에서 “원본”으로 저장한 MP4·MOV로 다시 시도해 주세요';
-  }
-  return '이 영상을 읽지 못했어요 · 다른 파일로 시도해 주세요';
+  const detail = [];
+  if (info && info.code) detail.push('code ' + info.code);
+  if (type) detail.push(type);
+  return '이 영상을 읽지 못했어요 (' + (detail.join(' · ') || '원인 미상') + ') · MP4(H.264)로 변환하거나 다른 영상으로 시도해 주세요';
 }
 
 async function loadVideoClip(file) {
   const url = URL.createObjectURL(file);
   const v = createVideoEl(url);
-  const ok = await waitVideoReady(v, isIOS ? 15000 : 8000);
-  if (!ok || !v.videoWidth || !isFinite(v.duration) || v.duration <= 0) {
+  /* the header probe runs alongside the element so a fallback is ready the
+     moment the element gives up */
+  const probeP = probeVideoWithMediabunny(file, false);
+  const meta = await waitVideoReady(v, isIOS ? 18000 : 12000);
+
+  if (!meta.ok) {
+    const quick = await probeP;
+    const probe = quick ? (await probeVideoWithMediabunny(file, true)) || quick : null;
+    if (probe) {
+      try { v.currentTime = 0; } catch {}
+      const clip = baseClip({
+        id: newId('c'), kind: 'video', name: file.name || '클립', file, url, video: v,
+        duration: probe.duration, trimStart: 0, trimEnd: probe.duration, speed: 1, volume: 1,
+        thumbs: probe.thumbs || [], poster: probe.poster || '', posterImg: null,
+        degraded: true
+      });
+      clip.posterImg = await loadPosterImage(probe.poster);
+      console.warn('video element failed, mediabunny metadata used:',
+        JSON.stringify({ code: meta.code, type: file.type, size: file.size, duration: probe.duration, decodable: probe.decodable }));
+      return clip;
+    }
     releaseVideoEl(v);
     try { URL.revokeObjectURL(url); } catch {}
-    return null;
+    return { error: { code: meta.code || 0, type: file.type || '', size: file.size || 0 } };
   }
-  const dur = v.duration;
+
+  const dur = meta.duration;
   try { v.currentTime = 0; } catch {}
-  const thumbs = await extractThumbs(v, dur);
+  const thumbs = meta.noFrame ? [] : await extractThumbs(v, dur);
   v.muted = false;
-  return baseClip({
+  const clip = baseClip({
     id: newId('c'), kind: 'video', name: file.name || '클립', file, url, video: v, thumbs,
     duration: dur, trimStart: 0, trimEnd: dur, speed: 1, volume: 1
   });
+  if (meta.noFrame) watchForFirstFrame(v, dur, clip);
+  return clip;
+}
+
+/* metadata came in before the first frame (slow HEVC decoder); fill in the
+   filmstrip as soon as a frame exists */
+function watchForFirstFrame(v, dur, clip) {
+  const t0 = performance.now();
+  const iv = setInterval(async () => {
+    if (performance.now() - t0 > 25000 || !clips.includes(clip)) { clearInterval(iv); return; }
+    if (!v.videoWidth || v.readyState < 2) return;
+    clearInterval(iv);
+    try {
+      const thumbs = await extractThumbs(v, dur);
+      if (thumbs.length) { clip.thumbs = thumbs; renderTimeline(); }
+    } catch {}
+  }, 700);
 }
 
 async function loadImageClip(file) {
@@ -1931,17 +2715,21 @@ async function handleMediaFiles(fileList) {
   if (!files.length) { showToast('영상이나 사진 파일을 선택해 주세요'); return; }
   showToast(files.length > 1 ? `${files.length}개 불러오는 중…` : '클립 불러오는 중…');
   const loaded = [];
-  let failed = 0;
-  let lastFail = null;
+  const failed = [];
+  const slowTimer = setTimeout(() => {
+    if (!loaded.length && !failed.length) showToast('영상을 준비하고 있어요… 큰 파일은 조금 걸려요');
+  }, 4000);
   for (const file of files) {
     const isImage = (file.type && file.type.startsWith('image')) || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name || '');
     const clip = isImage ? await loadImageClip(file) : await loadVideoClip(file);
-    if (!clip) { failed++; lastFail = lastFail || file; continue; }
+    if (!clip || clip.error) { failed.push({ file, info: clip && clip.error, image: isImage }); continue; }
     loaded.push(clip);
   }
+  clearTimeout(slowTimer);
   if (!loaded.length) {
-    if (lastFail) showToast(videoLoadErrorText(lastFail));
-    else showToast('파일을 열 수 없어요. 다른 파일로 시도해 주세요');
+    const f = failed[0];
+    if (f && !f.image) showToast(videoLoadErrorText(f.file, f.info));
+    else showToast('사진을 열 수 없어요 · 다른 사진으로 시도해 주세요');
     return;
   }
   pushHistory();
@@ -1952,36 +2740,50 @@ async function handleMediaFiles(fileList) {
   await seekGlobal(globalTime);
   fitCanvas();
   const nImg = loaded.filter((c) => c.kind === 'image').length;
-  showToast(failed ? `${loaded.length}개 추가 · ${failed}개는 열 수 없어요`
-    : (loaded.length > 1 ? `${loaded.length}개를 추가했어요` : (nImg ? '사진을 3초 클립으로 추가했어요' : '클립을 추가했어요')));
+  const nDeg = loaded.filter((c) => c.degraded).length;
+  if (nDeg) {
+    showToast('영상 화면을 바로 읽지 못해 포스터로 추가했어요 · MP4(H.264)로 변환하면 재생돼요');
+  } else if (failed.length) {
+    showToast(`${loaded.length}개 추가 · ${failed.length}개는 열 수 없어요`);
+  } else {
+    showToast(loaded.length > 1 ? `${loaded.length}개를 추가했어요` : (nImg ? '사진을 3초 클립으로 추가했어요' : '클립을 추가했어요'));
+  }
 }
 
 /* ---------- timeline rendering ---------- */
 function renderTimeline() {
-  const total = Math.max(4, totalDuration());
+  const total = Math.max(4, projectDuration());
   const contentW = Math.ceil(total * pxPerSec);
+
+  /* ruler: current/total time sits fixed at the left (CapCut), labels scroll */
   const ruler = $('#tlRuler');
   ruler.style.width = contentW + 'px';
-  const step = pxPerSec < 30 ? 5 : pxPerSec < 56 ? 2 : 1;
-  const minor = pxPerSec >= 90 ? 0.5 : 0;
+  const step = pxPerSec < 26 ? 5 : pxPerSec < 40 ? 2 : 1;
   let html = '';
   for (let s = 0; s <= Math.ceil(total); s++) {
     const x = Math.round(s * pxPerSec);
     const major = s % step === 0;
     html += `<div class="tick ${major ? '' : 'minor'}" style="left:${x}px"></div>`;
-    if (major) html += `<span class="tick-lbl" style="left:${x}px">${s}s</span>`;
-    if (minor && s < Math.ceil(total)) {
-      const xm = Math.round((s + 0.5) * pxPerSec);
-      html += `<div class="tick minor" style="left:${xm}px"></div>`;
+    if (major && s > 0) {
+      html += `<span class="tick-dot" style="left:${x - 8}px"></span>`;
+      html += `<span class="tick-lbl" style="left:${x}px">${fmtClock(s)}</span>`;
+    }
+    if (pxPerSec >= 90 && s < Math.ceil(total)) {
+      html += `<div class="tick minor" style="left:${Math.round((s + 0.5) * pxPerSec)}px"></div>`;
     }
   }
   ruler.innerHTML = html;
 
+  /* main video track: filmstrip clips, white trim handles, transition badges.
+     The + button sits right after the last clip, like CapCut. */
   const vt = $('#videoTrack');
   vt.style.width = contentW + 'px';
   $('#tlEmpty').classList.toggle('hidden', clips.length > 0);
+  const addBtn = `<button type="button" class="add-clip" data-act="addClip" style="left:${contentW + 10}px" aria-label="클립 추가">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>`;
   if (!clips.length) {
-    vt.innerHTML = '';
+    vt.innerHTML = addBtn;
   } else {
     vt.innerHTML = clips.map((c, i) => {
       const len = clipLen(c);
@@ -1990,194 +2792,271 @@ function renderTimeline() {
       const imgs = (c.thumbs || []).length
         ? c.thumbs.map((u) => `<img src="${u}" alt="">`).join('')
         : `<div class="ph">${esc(c.name.slice(0, 10))}</div>`;
-      const hasTr = c.transition && c.transition.type !== 'none';
-      const isLast = i === clips.length - 1;
-      const badge = isLast ? '' :
-        `<button type="button" class="tr-badge ${hasTr ? 'on' : ''}" data-act="clipTr" data-id="${c.id}"
-           title="전환: ${esc(hasTr ? TRANS_NAME(c.transition.type) : '없음')}" aria-label="전환 설정">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-            <path d="M4 5l8 7-8 7z" fill="currentColor" fill-opacity="0.4"/><path d="M20 5l-8 7 8 7z"/>
-          </svg>
-        </button>`;
       return `<div class="v-clip ${selected ? 'selected' : ''}" data-id="${c.id}" style="width:${w}px">
         <div class="v-strip">${imgs}</div>
         <span class="v-badge">${c.kind === 'image' ? '사진 ' : ''}${len.toFixed(1)}s${c.speed !== 1 ? ' · ' + c.speed + 'x' : ''}${normEffect(c.voiceEffect) !== 'none' ? ' · ' + voiceEffectName(c.voiceEffect) : ''}</span>
-        ${badge}
         <div class="trim-handle left" data-side="left" data-id="${c.id}"></div>
         <div class="trim-handle right" data-side="right" data-id="${c.id}"></div>
       </div>`;
-    }).join('');
+    }).join('') + (() => {
+      let acc = 0;
+      return clips.slice(0, -1).map((c) => {
+        acc += clipLen(c);
+        const hasTr = c.transition && c.transition.type !== 'none';
+        return `<button type="button" class="tr-badge ${hasTr ? 'on' : ''}" data-act="clipTr" data-id="${c.id}"
+           style="left:${Math.round(acc * pxPerSec)}px"
+           title="전환: ${esc(hasTr ? TRANS_NAME(c.transition.type) : '없음')}" aria-label="전환 설정">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M9 6v12M15 6v12"/>
+          </svg>
+        </button>`;
+      }).join('');
+    })() + addBtn;
   }
 
-  const vct = $('#voiceTrack');
-  vct.style.width = contentW + 'px';
+  /* audio track: voiceover blocks with a real waveform + BGM, or + 오디오 추가 */
+  const at = $('#voiceTrack');
+  at.style.width = contentW + 'px';
   const realTotal = totalDuration();
-  vct.innerHTML = voiceClips.map((v) => {
+  let ab = voiceClips.map((v) => {
     const left = Math.round(Math.max(0, v.start) * pxPerSec);
-    const w = Math.max(26, Math.round(Math.min(v.dur, Math.max(0.2, realTotal - v.start)) * pxPerSec));
+    const w = Math.max(40, Math.round(v.dur * pxPerSec));
     const selected = sel.type === 'voice' && sel.id === v.id;
     return `<div class="voice-block ${selected ? 'selected' : ''}" data-id="${v.id}" style="left:${left}px;width:${w}px" title="${esc(v.name)}">
-      <span>${esc(v.name)}${normEffect(v.voiceEffect) !== 'none' ? ' · ' + esc(voiceEffectName(v.voiceEffect)) : ''}</span></div>`;
+      <canvas data-voice="${v.id}"></canvas>
+      <span>1.0x · ${esc(v.name)}${normEffect(v.voiceEffect) !== 'none' ? ' · ' + esc(voiceEffectName(v.voiceEffect)) : ''}</span></div>`;
   }).join('');
+  if (bgm.name) {
+    ab += `<div class="bgm-block" data-act="audioMenu" style="left:0;width:${Math.max(90, Math.round(realTotal * pxPerSec))}px">${esc(bgm.name)}</div>`;
+  }
+  if (!voiceClips.length && !bgm.name) {
+    ab = `<button type="button" class="track-add" data-act="audioMenu" style="left:0;width:${Math.max(230, contentW)}px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>오디오 추가</button>`;
+  }
+  at.innerHTML = ab;
+  paintVoiceWaves();
 
+  /* subtitle track: blocks when present, otherwise a + 텍스트 shortcut */
   const st = $('#subTrack');
   st.style.width = contentW + 'px';
   if (subtitles.length) {
-    st.innerHTML = subtitles.map((s) => {
-      const left = Math.round(s.start * pxPerSec);
-      const w = Math.max(36, Math.round((s.end - s.start) * pxPerSec));
-      const selected = sel.type === 'sub' && sel.id === s.id;
-      return `<div class="sub-block ${selected ? 'selected' : ''}" data-id="${s.id}" style="left:${left}px;width:${w}px">${esc(s.text.split('\n')[0] || '자막')}</div>`;
+    st.innerHTML = subtitles.map((sb) => {
+      const left = Math.round(sb.start * pxPerSec);
+      const w = Math.max(36, Math.round((sb.end - sb.start) * pxPerSec));
+      const selected = sel.type === 'sub' && sel.id === sb.id;
+      return `<div class="sub-block ${selected ? 'selected' : ''}" data-id="${sb.id}" style="left:${left}px;width:${w}px">${esc(sb.text.split('\n')[0] || '자막')}</div>`;
     }).join('');
   } else {
-    st.innerHTML = '';
+    st.innerHTML = `<button type="button" class="track-add" data-act="addText" style="left:0;width:${Math.max(230, contentW)}px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>텍스트 추가</button>`;
   }
 
-  const bt = $('#bgmTrack');
-  bt.style.width = contentW + 'px';
-  if (bgm.name) {
-    bt.innerHTML = `<div class="bgm-block" data-act="bgm" style="left:0;width:${Math.max(90, Math.round(realTotal * pxPerSec))}px">${esc(bgm.name)}</div>`;
-  } else {
-    bt.innerHTML = '';
-  }
+  updateMuteBtn();
   /* re-mount the live recording block (innerHTML above wipes it) */
   if (rec.phase === 'recording') mountRecLive();
 }
 
-/* ---------- dock ---------- */
-function dockItem(act, label, icon, cls = '') {
-  const active = (act === 'speed' && activeSheet === 'speed') || (act === 'vol' && activeSheet === 'vol') ||
-    (act === 'filter' && activeSheet === 'filter') || (act === 'audio' && activeSheet === 'audio') ||
-    (act === 'sub' && activeSheet === 'sub') || (act === 'voice' && activeSheet === 'voice') ||
-    (act === 'look' && activeSheet === 'look') || (act === 'trans' && activeSheet === 'trans');
-  return `<button type="button" class="dock-btn ${active ? 'active' : ''} ${cls}" data-act="${act}">
+function updateMuteBtn() {
+  const b = $('#muteBtn');
+  if (!b) return;
+  const on = !projectMuted;
+  b.classList.toggle('muted', projectMuted);
+  b.setAttribute('aria-pressed', String(projectMuted));
+  b.setAttribute('aria-label', projectMuted ? '원본 소리 켜기' : '원본 소리 끄기');
+  const ico = projectMuted
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="currentColor" fill-opacity="0.25"/><path d="M17 9.5l4 5M21 9.5l-4 5"/></svg>`
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="currentColor" fill-opacity="0.25"/><path d="M17.5 8.5a5 5 0 010 7"/></svg>`;
+  b.innerHTML = ico + '<span>클립<br>오디오</span>';
+  b.style.opacity = clips.length ? '1' : '0.35';
+}
+
+/* cyan waveform inside each confirmed voiceover block (CapCut audio look) */
+function paintVoiceWaves() {
+  document.querySelectorAll('#voiceTrack canvas[data-voice]').forEach((cv) => {
+    const v = voiceClips.find((x) => x.id === cv.dataset.voice);
+    if (!v || !v.buffer) return;
+    const w = Math.max(24, Math.round(cv.clientWidth || 80));
+    const h = Math.max(12, Math.round(cv.clientHeight || 32));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
+    if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
+    const c = cv.getContext('2d');
+    if (!c) return;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    let peaks;
+    try { peaks = bufferPeaks(v.buffer, Math.max(8, Math.floor(w / 2))); } catch { return; }
+    const n = peaks.length;
+    const bw = w / n;
+    const mid = h / 2;
+    c.fillStyle = '#35b5e5';
+    for (let i = 0; i < n; i++) {
+      const amp = clamp(peaks[i] * 2.4, 0.06, 1);
+      const bh = Math.max(2, amp * (h - 6));
+      c.fillRect(i * bw + 0.5, mid - bh / 2, Math.max(1, bw - 1), bh);
+    }
+  });
+}
+
+/* ---------- hierarchical bottom toolbar (CapCut) ---------- */
+function toolItem(act, label, icon, cls = '', val = null) {
+  const active = (act === 'filter' && activeSheet === 'filter') ||
+    (act === 'sub' && activeSheet === 'sub') ||
+    (act === 'voice' && activeSheet === 'voice') ||
+    (act === 'audio' && activeSheet === 'audio') ||
+    (act === 'speed' && activeSheet === 'speed') ||
+    (act === 'vol' && activeSheet === 'vol') ||
+    (act === 'voicefx' && activeSheet === 'voicefx') ||
+    (act === 'look' && activeSheet === 'look') ||
+    (act === 'transform' && activeSheet === 'transform');
+  return `<button type="button" class="dock-btn ${active ? 'active' : ''} ${cls}" data-act="${act}"${val === null ? '' : ` data-val="${val}"`}>
     ${icon}<span>${label}</span></button>`;
+}
+function backItem() {
+  return `<button type="button" class="dock-btn back" data-act="toolBack" aria-label="뒤로">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>`;
+}
+function ratioGlyph(label) {
+  const [a, b] = String(label).split(':').map(Number);
+  const bh = 17;
+  const bw = clamp(Math.round(bh * a / b), 7, 17);
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="${(24 - bw) / 2}" y="${(24 - bh) / 2}" width="${bw}" height="${bh}" rx="2" fill="currentColor" fill-opacity="0.32"/></svg>`;
 }
 
 function renderDock() {
   document.body.classList.toggle('no-clips', clips.length === 0);
-  if (!clips.length) { dockEl.innerHTML = ''; updateDockHeight(); return; }
-  if (sel.type === 'clip') {
-    dockEl.innerHTML =
-      dockItem('split', '분할', ICONS.split) +
-      dockItem('speed', '속도', ICONS.speed) +
-      dockItem('vol', '볼륨', ICONS.vol) +
-      dockItem('look', '화면', ICONS.look) +
-      dockItem('trans', '전환', ICONS.trans) +
-      dockItem('dup', '복제', ICONS.dup) +
-      dockItem('del', '삭제', ICONS.del, 'danger');
-  } else if (sel.type === 'sub') {
-    dockEl.innerHTML =
-      dockItem('sub', '자막 편집', ICONS.text) +
-      dockItem('delSub', '삭제', ICONS.del, 'danger') +
-      dockItem('done', '완료', ICONS.check);
-  } else if (sel.type === 'voice') {
-    dockEl.innerHTML =
-      dockItem('voice', '목소리', ICONS.mic) +
-      dockItem('delVoice', '삭제', ICONS.del, 'danger') +
-      dockItem('done', '완료', ICONS.check);
-  } else {
-    dockEl.innerHTML =
-      dockItem('add', '클립', ICONS.add) +
-      dockItem('sub', '자막', ICONS.text) +
-      dockItem('filter', '필터', ICONS.filter) +
-      dockItem('audio', 'BGM', ICONS.audio) +
-      dockItem('voice', '목소리', ICONS.mic);
+  if (!clips.length) {
+    dockEl.innerHTML = '';
+    dockEl.style.display = '';
+    updateDockHeight();
+    return;
   }
+  /* a detail panel replaces the icon row (never covers the timeline) */
+  dockEl.style.display = activeSheet ? 'none' : '';
+  if (activeSheet) { dockEl.innerHTML = ''; updateDockHeight(); return; }
+
+  const key = sel.type + ':' + sel.id;
+  if (key !== lastSelKey) {
+    lastSelKey = key;
+    if (sel.type === 'clip') toolGroup = 'edit';
+    else if (sel.type === 'sub') toolGroup = 'text';
+    else if (sel.type === 'voice') toolGroup = 'audio';
+    else toolGroup = 'main';
+  }
+
+  let html = '';
+  if (toolGroup === 'edit') {
+    html = backItem() +
+      toolItem('split', '분할', ICONS.split) +
+      toolItem('speed', '속도', ICONS.speed) +
+      toolItem('vol', '볼륨', ICONS.vol) +
+      toolItem('voicefx', '음성변환', ICONS.mic) +
+      toolItem('filter', '필터', ICONS.filter) +
+      toolItem('look', '화면', ICONS.look) +
+      toolItem('dup', '복제', ICONS.dup) +
+      toolItem('trans', '전환', ICONS.trans) +
+      toolItem('transform', '회전·반전', ICONS.rot) +
+      toolItem('del', '삭제', ICONS.del, 'danger');
+  } else if (toolGroup === 'audio') {
+    if (sel.type === 'voice') {
+      html = backItem() +
+        toolItem('vol', '볼륨', ICONS.vol) +
+        toolItem('voicefx', '음성변환', ICONS.mic) +
+        toolItem('previewVoice', '미리듣기', ICONS.play) +
+        toolItem('delVoice', '삭제', ICONS.del, 'danger');
+    } else {
+      html = backItem() +
+        toolItem('audio', 'BGM', ICONS.audio) +
+        toolItem('voice', '녹음', ICONS.mic) +
+        toolItem('pickVoice', '음성 파일', ICONS.file);
+    }
+  } else if (toolGroup === 'text') {
+    if (sel.type === 'sub') {
+      html = backItem() +
+        toolItem('sub', '스타일', ICONS.text) +
+        toolItem('dupSub', '복제', ICONS.dup) +
+        toolItem('delSub', '삭제', ICONS.del, 'danger');
+    } else {
+      html = backItem() + toolItem('addText', '텍스트 추가', ICONS.text);
+    }
+  } else if (toolGroup === 'ratio') {
+    html = backItem() + RATIOS.map((r, i) =>
+      toolItem('setRatio', r.label, ratioGlyph(r.label), i === ratioIdx ? 'active' : '', i)).join('');
+  } else {
+    html = toolItem('toolEdit', '편집', ICONS.edit) +
+      toolItem('toolAudio', '오디오', ICONS.audio) +
+      toolItem('toolText', '텍스트', ICONS.text) +
+      toolItem('filter', '필터', ICONS.filter) +
+      toolItem('toolRatio', '비율', ratioGlyph(RATIOS[ratioIdx].label));
+  }
+  dockEl.innerHTML = html;
   updateDockHeight();
 }
 
 function updateDockHeight() {
-  const h = dockEl.offsetHeight || 0;
+  const h = activeSheet ? (sheetEl.offsetHeight || 0) : (dockEl.offsetHeight || 0);
   document.documentElement.style.setProperty('--dock-h', h + 'px');
-  if (activeSheet) layoutSheetMax();
+  placeToast();
 }
 
-/* ---------- sheet ---------- */
+/* ---------- detail panel (inside the toolbar, CapCut style) ---------- */
 function sheetHeader(title, meta = '', showDeselect = false, extra = '') {
-  return `<div class="sheet-grip" data-grip><i></i></div>
-    <div class="sheet-head">
-      <span class="sheet-title">${esc(title)}</span>
-      ${meta ? `<span class="sheet-meta">${esc(meta)}</span>` : ''}
-      ${extra}
-      ${showDeselect ? `<button type="button" class="sheet-link" data-act="deselect">선택 해제</button>` : ''}
-      <button type="button" class="sheet-close" data-act="closeSheet" aria-label="닫기">${ICONS.x}</button>
-    </div>`;
+  return `<div class="sheet-head">
+    <button type="button" class="panel-back" data-act="panelBack" aria-label="뒤로">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <span class="sheet-title">${esc(title)}</span>
+    ${meta ? `<span class="sheet-meta">${esc(meta)}</span>` : ''}
+    ${extra}
+    ${showDeselect ? `<button type="button" class="sheet-link" data-act="deselect">선택 해제</button>` : ''}
+  </div>`;
 }
 
 function clipSheetHeader(meta) {
   const tab = (id, label) =>
     `<button type="button" class="sheet-tab ${activeSheet === id ? 'active' : ''}" data-act="switchSheet" data-val="${id}">${label}</button>`;
-  return `<div class="sheet-grip" data-grip><i></i></div>
-    <div class="sheet-head">
-      <div class="sheet-tabs compact">
-        ${tab('speed', '속도')}${tab('vol', '볼륨')}${tab('look', '화면')}${tab('trans', '전환')}
-      </div>
-      <span class="sheet-meta" style="margin-left:auto">${esc(meta)}</span>
-      <button type="button" class="sheet-close" data-act="closeSheet" aria-label="닫기">${ICONS.x}</button>
-    </div>`;
+  return `<div class="sheet-head">
+    <button type="button" class="panel-back" data-act="panelBack" aria-label="뒤로">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="sheet-tabs compact">
+      ${tab('speed', '속도')}${tab('vol', '볼륨')}${tab('look', '화면')}${tab('trans', '전환')}
+    </div>
+    ${meta ? `<span class="sheet-meta" style="margin-left:auto">${esc(meta)}</span>` : ''}
+  </div>`;
 }
 
 function openSheet(name) {
   if (recBusy() && name !== 'voice') { showToast('녹음 중에는 다른 도구를 열 수 없어요'); return; }
   activeSheet = name;
-  renderDock();
-  renderSheet();
-  layoutSheetMax();
+  renderAll();
+  requestAnimationFrame(fitCanvas);
 }
 
-function layoutSheetMax() {
-  if (window.innerWidth >= 880) {
-    sheetEl.style.maxHeight = '';
-    sheetEl.style.bottom = '';
-    sheetEl.classList.remove('rec-float');
-    syncVoiceStagePad();
-    return;
-  }
-  const isVoice = activeSheet === 'voice';
-  /* the voiceover panel sits just above the timeline so the live waveform is
-     always in sight; while recording it also becomes compact */
-  sheetEl.classList.toggle('rec-float', isVoice &&
-    (rec.phase === 'recording' || rec.phase === 'stopping' || rec.phase === 'decoding'));
-  if (isVoice) {
-    const tl = document.querySelector('.timeline-island').getBoundingClientRect();
-    const bottom = Math.max(90, Math.round(window.innerHeight - tl.top + 8));
-    sheetEl.style.bottom = bottom + 'px';
-    sheetEl.style.maxHeight = Math.max(140, Math.round(window.innerHeight - bottom - 56)) + 'px';
-    syncVoiceStagePad();
-    return;
-  }
-  sheetEl.style.bottom = '';
-  const transport = document.querySelector('.transport-bar').getBoundingClientRect();
-  const appBottom = document.querySelector('.app').getBoundingClientRect().bottom;
-  const avail = appBottom - transport.bottom - 8;
-  sheetEl.style.maxHeight = Math.max(140, Math.round(avail)) + 'px';
-  syncVoiceStagePad();
-}
+function layoutSheetMax() {}
+function syncVoiceStagePad() {}
 
-/* shrink the preview instead of covering it: the voice panel floats over the
-   space the preview gives up, so both stay visible (CapCut-like) */
-function syncVoiceStagePad() {
-  const on = window.innerWidth < 880 && activeSheet === 'voice' && sheetEl.classList.contains('open');
-  if (!on) { stageEl.style.paddingBottom = ''; return; }
-  const sr = sheetEl.getBoundingClientRect();
-  const st = stageEl.getBoundingClientRect();
-  const pad = Math.max(8, Math.round(st.bottom - sr.top + 10));
-  stageEl.style.paddingBottom = pad + 'px';
-}
 function closeSheet(deselect = false) {
   if (rec.phase === 'countdown') cancelCountdown();
-  else if (recBusy()) { showToast('녹음 중이에요 · 정지한 뒤 닫아 주세요'); return; }
+  if (recBusy()) { showToast('녹음 중이에요 · 정지한 뒤 닫아 주세요'); return; }
   if (rec.phase === 'review') disposeReview();
   activeSheet = null;
-  if (deselect) sel = { type: null, id: null };
-  sheetEl.classList.remove('open');
-  sheetEl.setAttribute('aria-hidden', 'true');
-  renderDock();
-  syncVoiceStagePad();
+  if (deselect) { sel = { type: null, id: null }; toolGroup = 'main'; }
+  renderAll();
   fitCanvas();
   drawComposition(globalTime);
 }
+
+function panelBack() {
+  if (rec.phase === 'recording') { stopVoiceRecording(); return; }
+  if (rec.phase === 'countdown') { cancelCountdown(); return; }
+  activeSheet = null;
+  renderAll();
+  fitCanvas();
+  drawComposition(globalTime);
+}
+
 function toggleSheet(name) {
   if (activeSheet === name) closeSheet();
   else openSheet(name);
@@ -2189,23 +3068,23 @@ function transitionValue(c) {
 }
 
 function renderSheet() {
+  const panel = sheetEl;
+  panel.classList.toggle('rec-panel', activeSheet === 'voice');
+  document.body.classList.toggle('panel-open', !!activeSheet);
   if (!activeSheet) {
-    sheetEl.classList.remove('open');
-    sheetEl.setAttribute('aria-hidden', 'true');
-    sheetEl.innerHTML = '';
-    document.querySelector('.workspace').classList.remove('has-sheet');
-    syncVoiceStagePad();
-    fitCanvas();
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden', 'true');
+    panel.innerHTML = '';
+    updateDockHeight();
     return;
   }
-  sheetEl.classList.add('open');
-  sheetEl.setAttribute('aria-hidden', 'false');
-  document.querySelector('.workspace').classList.add('has-sheet');
+  panel.classList.add('open');
+  panel.setAttribute('aria-hidden', 'false');
   let html = '';
 
   if ((activeSheet === 'speed' || activeSheet === 'vol' || activeSheet === 'look' || activeSheet === 'trans') && sel.type === 'clip') {
     const c = clips.find((x) => x.id === sel.id);
-    if (!c) { closeSheet(); return; }
+    if (!c) { activeSheet = null; renderSheet(); return; }
     if (activeSheet === 'speed') {
       html = clipSheetHeader(c.speed + 'x') + `<div class="sheet-body">
         <div class="chip-group">
@@ -2222,17 +3101,13 @@ function renderSheet() {
           <span class="val-mono" id="volVal">${Math.round(c.volume * 100)}%</span>
         </div>
         ${c.kind === 'image' ? '<div class="hint">사진 클립은 소리가 없어요.</div>' : `
-        <div class="row eff-row">
-          <label>음성변조</label>
-          <div class="chip-group">${effectChips(c.voiceEffect)}</div>
-        </div>
-        <div class="row" style="margin-top:8px">
+        <div class="row" style="margin-top:6px">
           <button type="button" class="seg-chip" data-act="previewClipSound" style="flex:none">${ICONS.play}이 클립 소리 미리 듣기</button>
         </div>`}
       </div>`;
     } else if (activeSheet === 'look') {
       const idx = clips.findIndex((x) => x.id === c.id);
-      html = clipSheetHeader((c.fit === 'fill' ? 'Fill' : 'Fit') ) + `<div class="sheet-body">
+      html = clipSheetHeader((c.fit === 'fill' ? 'Fill' : 'Fit')) + `<div class="sheet-body">
         <div class="row">
           <label>화면</label>
           <div class="chip-group">
@@ -2272,7 +3147,7 @@ function renderSheet() {
       const isLast = idx === clips.length - 1;
       const eff = isLast ? '마지막 클립 뒤에는 넣을 수 없어요.' : '이 클립과 다음 클립 사이에 적용돼요.';
       html = clipSheetHeader(tv.type === 'none' ? '없음' : TRANS_NAME(tv.type)) + `<div class="sheet-body">
-        <div class="chip-group" style="margin-bottom:10px">
+        <div class="chip-group" style="margin-bottom:8px">
           ${TRANSITIONS.map((t) => `<button type="button" class="seg-chip ${tv.type === t.id ? 'active' : ''}" data-act="setTrans" data-val="${t.id}">${t.name}</button>`).join('')}
         </div>
         <div class="row">
@@ -2283,10 +3158,57 @@ function renderSheet() {
         <div class="hint">${eff}</div>
       </div>`;
     }
+  } else if (activeSheet === 'voicefx') {
+    const target = sel.type === 'voice'
+      ? voiceClips.find((v) => v.id === sel.id)
+      : clips.find((c) => c.id === sel.id);
+    if (!target) { activeSheet = null; renderSheet(); return; }
+    html = sheetHeader('음성 변환') + `<div class="sheet-body">
+      <div class="chip-group">${effectChips(target.voiceEffect)}</div>
+      <div class="hint">변조를 고르면 바로 미리 들려드려요.</div>
+    </div>`;
+  } else if (activeSheet === 'transform') {
+    const c = clips.find((x) => x.id === sel.id);
+    if (!c) { activeSheet = null; renderSheet(); return; }
+    html = sheetHeader('회전·반전') + `<div class="sheet-body">
+      <div class="row">
+        <label>회전</label>
+        <button type="button" class="seg-chip" data-act="rot90">${ICONS.rot}90° 회전</button>
+        <span class="val-mono">${((c.rot || 0) % 360 + 360) % 360}°</span>
+      </div>
+      <div class="row">
+        <label>반전</label>
+        <button type="button" class="seg-chip ${c.mirror ? 'active' : ''}" data-act="mirror">${ICONS.mirror}좌우 반전</button>
+      </div>
+      <div class="hint">이 클립에만 적용돼요.</div>
+    </div>`;
+  } else if (activeSheet === 'ratio') {
+    html = sheetHeader('화면 비율') + `<div class="sheet-body">
+      <div class="chip-group">
+        ${RATIOS.map((r, i) => `<button type="button" class="seg-chip ${i === ratioIdx ? 'active' : ''}" data-act="setRatio" data-val="${i}">${r.label}</button>`).join('')}
+      </div>
+      <div class="hint">선택한 비율에 맞춰 프리뷰와 내보내기 화면이 바뀌어요.</div>
+    </div>`;
+  } else if (activeSheet === 'export') {
+    html = sheetHeader('해상도 · 프레임') + `<div class="sheet-body">
+      <div class="row">
+        <label>해상도</label>
+        <div class="chip-group">
+          ${[720, 1080].map((r) => `<button type="button" class="seg-chip ${exportRes === r ? 'active' : ''}" data-act="setRes" data-val="${r}">${r}p</button>`).join('')}
+        </div>
+      </div>
+      <div class="row">
+        <label>프레임</label>
+        <div class="chip-group">
+          ${[24, 30, 60].map((f) => `<button type="button" class="seg-chip ${exportFps === f ? 'active' : ''}" data-act="setFps" data-val="${f}">${f}fps</button>`).join('')}
+        </div>
+      </div>
+      <div class="hint">60fps는 기기 성능에 따라 느려질 수 있어요.</div>
+    </div>`;
   } else if (activeSheet === 'sub') {
     const s = sel.type === 'sub' ? subtitles.find((x) => x.id === sel.id) : null;
-    if (!s) { closeSheet(); return; }
-    const colors = [['#ffffff', '흰색'], ['#ffe600', '노랑'], ['#18e0d0', '시안'], ['#ff5b6e', '코랄']];
+    if (!s) { activeSheet = null; renderSheet(); return; }
+    const colors = [['#ffffff', '흰색'], ['#ffe600', '노랑'], ['#00d4d8', '시안'], ['#ff5b6e', '코랄']];
     html = sheetHeader('자막', '', false, `<button type="button" class="sheet-link danger" data-act="delSub">삭제</button><button type="button" class="sheet-link" data-act="subCenter">가운데</button>`) + `<div class="sheet-body">
       <div class="row">
         <label>내용</label>
@@ -2309,7 +3231,7 @@ function renderSheet() {
     </div>`;
   } else if (activeSheet === 'filter') {
     html = sheetHeader('색감 필터') + `<div class="sheet-body">
-      <div class="chip-group" style="margin-bottom:10px">
+      <div class="chip-group" style="margin-bottom:8px">
         ${FILTERS.map((f) => `<button type="button" class="seg-chip ${filterState.preset === f.id ? 'active' : ''}" data-act="setFilter" data-val="${f.id}">${f.name}</button>`).join('')}
       </div>
       <div class="row">
@@ -2339,38 +3261,55 @@ function renderSheet() {
     </div>`;
   } else if (activeSheet === 'voice') {
     const vc = sel.type === 'voice' ? voiceClips.find((v) => v.id === sel.id) : null;
+    const head = (label, extra = '', checkAct = 'recDone') => `<div class="sheet-head">
+      <button type="button" class="rec-head-btn danger" data-act="recDelete">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 118 8"/><path d="M4 4v6h6"/></svg>
+        삭제
+      </button>
+      <span class="rec-head-title">${label}</span>
+      ${extra}
+      <button type="button" class="rec-check" data-act="${checkAct}" aria-label="확인">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+      </button>
+    </div>`;
+    const micRow = (live) => `<div class="rec-top">
+      <button type="button" class="rec-side ${rec.muteProject ? 'on' : ''}" data-act="recMute" role="switch" aria-checked="${rec.muteProject ? 'true' : 'false'}">
+        <span class="rec-side-ico">${rec.muteProject
+          ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="currentColor" fill-opacity="0.25"/><path d="M17 9.5l4 5M21 9.5l-4 5"/></svg>`
+          : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="currentColor" fill-opacity="0.25"/><path d="M17.5 8.5a5 5 0 010 7"/></svg>`}</span>
+        <span class="rec-side-lbl">프로젝트 음소거</span>
+      </button>
+      <button type="button" class="rec-mic-btn ${live ? 'recording' : ''}" id="recMicBtn" data-act="recStart" aria-label="${live ? '녹음 정지' : '녹음 시작'}">
+        ${live ? ICONS.stop : ICONS.mic}
+      </button>
+      <button type="button" class="rec-side ${rec.showFx ? 'on' : ''}" data-act="recFxPanel">
+        <span class="rec-side-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h7M15 8h5M4 16h3M11 16h9"/><circle cx="13" cy="8" r="2.4"/><circle cx="9" cy="16" r="2.4"/></svg>
+        </span>
+        <span class="rec-side-lbl">음성 변조기</span>
+      </button>
+    </div>`;
+
     if (rec.phase === 'review' && rec.review) {
       const rv = rec.review;
-      html = sheetHeader('녹음 확인', rv.dur.toFixed(1) + 's') + `<div class="sheet-body">
+      html = head('녹음', '', 'recConfirm') + `<div class="sheet-body">
         <div class="rec-review-wave"><canvas id="recReviewWave"></canvas></div>
-        <div class="row">
-          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub)">${fmtTime(rv.dur)}</span>
+        <div class="row" style="margin-top:2px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--sub)">${fmtClock(rv.dur)}</span>
           <button type="button" class="seg-chip" data-act="recReviewPlay" style="margin-left:auto">${rv.playing ? ICONS.pause : ICONS.play}${rv.playing ? '정지' : '미리 듣기'}</button>
-          <button type="button" class="seg-chip" data-act="recReviewReplay" style="flex:none">${ICONS.rot}처음부터</button>
-        </div>
-        <div class="row eff-row" style="margin-top:0">
-          <div style="width:100%">
-            <div class="rec-eff-lbl">음성변조</div>
-            <div class="chip-group rec-eff-chips">${reviewEffectChips(rv.effect)}</div>
-          </div>
-        </div>
-        <div class="rec-review-actions">
           <button type="button" class="seg-chip" data-act="recRetake">${ICONS.mic}다시 녹음</button>
-          <button type="button" class="seg-chip rec-confirm" data-act="recConfirm">${ICONS.check}확인</button>
         </div>
+        <div class="rec-eff-lbl">음성 변조</div>
+        <div class="chip-group rec-eff-chips">${reviewEffectChips(rv.effect)}</div>
       </div>`;
     } else if (rec.phase === 'recording' || rec.phase === 'stopping' || rec.phase === 'decoding' || rec.phase === 'countdown') {
       const live = rec.phase === 'recording';
       const busy = rec.phase === 'stopping' || rec.phase === 'decoding';
-      html = sheetHeader(busy ? '녹음 저장 중' : '목소리 녹음', live ? fmtTime(rec.elapsed) : '') + `<div class="sheet-body">
-        ${recMuteRow()}
-        <div class="rec-center">
-          <button type="button" class="rec-mic-btn ${live ? 'recording' : 'pending'}" id="recMicBtn" data-act="recStart" aria-label="${live ? '녹음 정지' : '녹음 준비'}" ${busy ? 'disabled' : ''}>${live ? ICONS.stop : ICONS.mic}</button>
-          <div class="rec-time-big" id="recTime">${live ? fmtTime(rec.elapsed) : '00:00.0'}</div>
-          ${live ? '<canvas class="rec-sheet-wave" id="recSheetWave"></canvas>' : ''}
-          <div class="rec-mic-hint">${busy ? '녹음을 저장하고 있어요' : live ? (rec.mode === 'hold' ? '손을 떼면 바로 정지해요' : '다시 탭하면 정지해요') : '3 · 2 · 1 카운트다운 중'}</div>
-        </div>
-        ${live ? '' : `<div class="hint">플레이헤드 ${rec.startTime.toFixed(1)}초부터 녹음이 시작돼요.</div>`}
+      html = head('녹음') + `<div class="sheet-body">
+        ${micRow(live)}
+        <div class="rec-time-big" id="recTime">${live ? fmtClock(rec.elapsed) : '00:00'}</div>
+        ${live ? '<canvas class="rec-sheet-wave" id="recSheetWave"></canvas>' : ''}
+        <div class="rec-mic-hint">${busy ? '녹음을 저장하고 있어요' : live ? (rec.mode === 'hold' ? '손을 떼면 바로 정지해요' : '다시 탭하면 정지해요') : '3 · 2 · 1 카운트다운 중'}</div>
       </div>`;
     } else if (vc) {
       html = sheetHeader('목소리 · ' + vc.name, vc.dur.toFixed(1) + 's', false, `<button type="button" class="sheet-link" data-act="voiceList">목록</button>`) + `<div class="sheet-body">
@@ -2394,34 +3333,33 @@ function renderSheet() {
         </div>
       </div>`;
     } else {
-      html = sheetHeader('목소리 더빙') + `<div class="sheet-body">
-        <div class="rec-center">
-          <button type="button" class="rec-mic-btn" id="recMicBtn" data-act="recStart" aria-label="녹음">${ICONS.mic}</button>
-          <div class="rec-mic-hint">탭하거나 길게 눌러서 녹음</div>
-        </div>
-        ${recMuteRow()}
+      html = head('녹음') + `<div class="sheet-body">
+        ${micRow(false)}
+        <div class="rec-mic-hint">탭하거나 길게 눌러서 녹음</div>
+        ${rec.showFx ? `<div class="chip-group rec-eff-chips" style="margin-top:6px">${reviewEffectChips(rec.effectPreset)}</div>` : ''}
         <div class="rec-file-row">
           <button type="button" class="seg-chip" data-act="pickVoice">${ICONS.file}음성 파일 불러오기</button>
         </div>
-        ${voiceClips.length ? `<div class="voice-list" style="margin-top:9px">
+        ${!canRecord ? '<div class="hint warn">이 화면은 마이크를 열 수 없어요. 음성 파일로 넣어 주세요.</div>' : ''}
+        ${voiceClips.length ? `<div class="voice-list" style="margin-top:6px">
           ${voiceClips.map((v) => `<button type="button" class="voice-item ${sel.type === 'voice' && sel.id === v.id ? 'sel' : ''}" data-act="pickVoiceClip" data-id="${v.id}">
             <span class="vi-name">${esc(v.name)}</span>
             <span class="vi-meta">${v.start.toFixed(1)}s · ${Math.round(v.volume * 100)}%</span>
           </button>`).join('')}
         </div>` : ''}
-        <div class="hint">플레이헤드 위치에 목소리가 들어가요.</div>
-        <div class="hint warn">${canRecord ? '마이크가 안 되면 ‘음성 파일’로 넣어 주세요.' : '이 화면은 마이크를 열 수 없어요. ‘음성 파일’로 넣어 주세요.'}</div>
       </div>`;
     }
   }
-  sheetEl.innerHTML = html;
+
+  panel.innerHTML = html;
   bindSheetInputs();
   bindMicButton();
   if (activeSheet === 'voice' && rec.phase === 'review' && rec.review) drawReviewWave();
   const recTimeEl = document.getElementById('recTime');
-  if (recTimeEl && rec.phase === 'recording') recTimeEl.textContent = fmtTime(rec.elapsed);
-  layoutSheetMax();
-  requestAnimationFrame(() => { syncVoiceStagePad(); fitCanvas(); });
+  if (recTimeEl && rec.phase === 'recording') recTimeEl.textContent = fmtClock(rec.elapsed);
+  updateDockHeight();
+  requestAnimationFrame(() => { fitCanvas(); });
+  placeToast();
 }
 
 function bindSheetInputs() {
@@ -2586,15 +3524,17 @@ function clipStartOf(id) {
 }
 
 function selectItem(type, id, opts = {}) {
-  if (sel.type === type && sel.id === id && type !== null) {
+  const wasSelected = sel.type === type && sel.id === id && type !== null;
+  if (wasSelected) {
     sel = { type: null, id: null };
     activeSheet = null;
   } else {
+    haptic(8);
     sel = { type, id };
-    if (type === 'sub') activeSheet = 'sub';
-    else if (type === 'voice') activeSheet = 'voice';
-    else if (type === 'clip' && opts.openSheet) activeSheet = opts.openSheet;
-    else activeSheet = null;
+    if (type === 'sub') { activeSheet = null; toolGroup = 'text'; }
+    else if (type === 'voice') { activeSheet = null; toolGroup = 'audio'; }
+    else if (type === 'clip' && opts.openSheet) { activeSheet = opts.openSheet; toolGroup = 'edit'; }
+    else { activeSheet = null; toolGroup = type === 'clip' ? 'edit' : 'main'; }
     if (type === 'clip') {
       const info = getClipAt(globalTime);
       if (!info || info.clip.id !== id) seekGlobal(clipStartOf(id));
@@ -2607,6 +3547,7 @@ function selectItem(type, id, opts = {}) {
 function deselect() {
   sel = { type: null, id: null };
   activeSheet = null;
+  toolGroup = 'main';
   renderAll();
   drawComposition(globalTime);
 }
@@ -2618,7 +3559,7 @@ function setClipSpeed(val) {
   pushHistory();
   c.speed = val;
   renderAll();
-  seekGlobal(clamp(globalTime, 0, totalDuration()));
+  seekGlobal(clamp(globalTime, 0, projectDuration()));
 }
 
 function splitSelectedClip() {
@@ -2646,6 +3587,7 @@ function splitSelectedClip() {
   clips.splice(info.index + 1, 0, second);
   sel = { type: 'clip', id: second.id };
   activeSheet = null;
+  haptic(14);
   renderAll();
   seekGlobal(globalTime);
   showToast('플레이헤드에서 클립을 나눴어요');
@@ -2772,6 +3714,7 @@ function addSubtitle() {
   });
   sel = { type: 'sub', id };
   activeSheet = 'sub';
+  toolGroup = 'text';
   renderAll();
   drawComposition(globalTime);
   showToast('화면에서 자막을 끌어 위치를 옮길 수 있어요');
@@ -2807,6 +3750,7 @@ function delSelectedSub() {
       moved = false;
       sel = { type: 'sub', id: hit.id };
       activeSheet = 'sub';
+      toolGroup = 'text';
       renderDock();
       renderSheet();
       drawComposition(globalTime);
@@ -2871,6 +3815,7 @@ stageEl.addEventListener('click', (e) => {
     if (!c) return;
     beginGesture();
     trimState = { clip: c, side: h.dataset.side, startX: e.clientX, origStart: c.trimStart, origEnd: c.trimEnd, id: e.pointerId };
+    haptic(8);
     try { h.setPointerCapture(e.pointerId); } catch {}
   });
   window.addEventListener('pointermove', (e) => {
@@ -2879,10 +3824,14 @@ stageEl.addEventListener('click', (e) => {
     const dt = ((e.clientX - trimState.startX) / pxPerSec) * trimState.clip.speed;
     const c = trimState.clip;
     if (trimState.side === 'left') {
+      const prev = c.trimStart;
       c.trimStart = clamp(trimState.origStart + dt, 0, c.trimEnd - 0.2);
+      if (Math.floor(prev) !== Math.floor(c.trimStart) || (c.trimStart === 0 && prev !== 0)) haptic(6);
     } else {
       const maxEnd = c.kind === 'image' ? 30 : c.duration;
+      const prev = c.trimEnd;
       c.trimEnd = clamp(trimState.origEnd + dt, c.trimStart + 0.2, maxEnd);
+      if (Math.floor(prev) !== Math.floor(c.trimEnd) || (c.trimEnd === maxEnd && prev !== maxEnd)) haptic(6);
       if (c.kind === 'image' && c.trimEnd > c.duration) c.duration = c.trimEnd;
     }
     renderTimeline();
@@ -2900,10 +3849,43 @@ stageEl.addEventListener('click', (e) => {
   window.addEventListener('pointercancel', endTrim);
 })();
 
+/* A horizontal pan of the timeline must never also count as a clip tap.
+   Whether or not the browser fires pointercancel, any finger travel over
+   10px suppresses the click that follows. */
+(() => {
+  let tap = null;
+  const THRESH = 10;
+  tlContent.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    tap = { x: e.clientX, y: e.clientY, moved: false };
+  }, { passive: true });
+  tlContent.addEventListener('pointermove', (e) => {
+    if (!tap) return;
+    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > THRESH) tap.moved = true;
+  }, { passive: true });
+  tlContent.addEventListener('pointerup', (e) => {
+    if (!tap) return;
+    if (tap.moved || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > THRESH) {
+      suppressTimelineClickUntil = performance.now() + 120;
+    }
+    tap = null;
+  }, { passive: true });
+  tlContent.addEventListener('pointercancel', () => { tap = null; }, { passive: true });
+})();
+
 /* tap on ruler / empty track = seek */
 tlContent.addEventListener('click', (e) => {
   if (performance.now() < suppressTimelineClickUntil) return;
   if (recBusy()) return;
+  const dataEl = e.target.closest('[data-act]');
+  if (dataEl && dataEl.dataset.act !== 'clipTr') {
+    e.stopPropagation();
+    const a = dataEl.dataset.act;
+    if (a === 'audioMenu') openSheet('audio');
+    else if (a === 'addText') addSubtitle();
+    else if (a === 'addClip') pickMedia();
+    return;
+  }
   const trBadge = e.target.closest('.tr-badge');
   if (trBadge) {
     e.stopPropagation();
@@ -2930,36 +3912,71 @@ tlContent.addEventListener('click', (e) => {
   seekGlobal(clamp(t, 0, totalDuration()));
 });
 
-/* ---------- dock actions ---------- */
+$('#tlWrap').addEventListener('click', (e) => {
+  const el = e.target.closest('.tl-gutter [data-act]');
+  if (!el) return;
+  const a = el.dataset.act;
+  if (a === 'audioMenu') openSheet('audio');
+  else if (a === 'addText') addSubtitle();
+});
+
+/* ---------- toolbar actions ---------- */
 dockEl.addEventListener('click', (e) => {
   const btn = e.target.closest('.dock-btn');
   if (!btn) return;
   const act = btn.dataset.act;
-  if (act === 'add') pickMedia();
-  else if (act === 'sub') { if (sel.type === 'sub') toggleSheet('sub'); else addSubtitle(); }
-  else if (act === 'filter') toggleSheet('filter');
-  else if (act === 'audio') toggleSheet('audio');
-  else if (act === 'voice') toggleSheet('voice');
+  if (act === 'toolBack') { toolGroup = 'main'; sel = { type: null, id: null }; activeSheet = null; renderAll(); drawComposition(globalTime); return; }
+  if (act === 'toolEdit') {
+    if (sel.type !== 'clip') {
+      const info = getClipAt(globalTime) || (clips[0] ? { clip: clips[0] } : null);
+      if (info) { sel = { type: 'clip', id: info.clip.id }; if (info.clip) seekGlobal(clipStartOf(info.clip.id)); }
+    }
+    toolGroup = 'edit'; activeSheet = null; renderAll(); drawComposition(globalTime); return;
+  }
+  if (act === 'toolAudio') { sel = { type: null, id: null }; lastSelKey = 'null:null'; toolGroup = 'audio'; activeSheet = null; renderAll(); return; }
+  if (act === 'toolText') { sel = { type: null, id: null }; lastSelKey = 'null:null'; toolGroup = 'text'; activeSheet = null; renderAll(); return; }
+  if (act === 'toolRatio') { sel = { type: null, id: null }; lastSelKey = 'null:null'; toolGroup = 'ratio'; activeSheet = null; renderAll(); return; }
+  if (act === 'setRatio') { setRatio(+btn.dataset.val); return; }
+
+  if (act === 'addClip') pickMedia();
+  else if (act === 'addText') addSubtitle();
+  else if (act === 'audioMenu' || act === 'audio') toggleSheet('audio');
   else if (act === 'split') splitSelectedClip();
   else if (act === 'speed') toggleSheet('speed');
   else if (act === 'vol') toggleSheet('vol');
+  else if (act === 'voicefx') toggleSheet('voicefx');
+  else if (act === 'filter') toggleSheet('filter');
   else if (act === 'look') toggleSheet('look');
+  else if (act === 'transform') toggleSheet('transform');
   else if (act === 'trans') toggleSheet('trans');
+  else if (act === 'sub') toggleSheet('sub');
+  else if (act === 'dupSub') dupSelectedSub();
   else if (act === 'dup') dupSelectedClip();
   else if (act === 'moveLeft') moveSelectedClip(-1);
   else if (act === 'moveRight') moveSelectedClip(1);
   else if (act === 'del') delSelectedClip();
   else if (act === 'delSub') delSelectedSub();
   else if (act === 'delVoice') delSelectedVoice();
+  else if (act === 'previewVoice') previewVoiceClip(voiceClips.find((v) => v.id === sel.id));
+  else if (act === 'pickVoice') { $('#voiceInput').value = ''; $('#voiceInput').click(); }
+  else if (act === 'voice') { activeSheet = 'voice'; renderAll(); requestAnimationFrame(fitCanvas); }
   else if (act === 'done') deselect();
 });
 
-/* ---------- sheet actions ---------- */
+/* ---------- sheet actions ---------- *//* ---------- sheet actions ---------- */
 sheetEl.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
-  if (act === 'closeSheet') closeSheet();
+  if (act === 'panelBack') panelBack();
+  else if (act === 'setRatio') setRatio(+el.dataset.val);
+  else if (act === 'setRes') { exportRes = +el.dataset.val; updateResLabel(); renderSheet(); renderDock(); }
+  else if (act === 'setFps') { exportFps = +el.dataset.val; renderSheet(); }
+  else if (act === 'recDelete') discardVoice();
+  else if (act === 'recDone') { recDone(); }
+  else if (act === 'recFxPanel') { rec.showFx = !rec.showFx; renderSheet(); }
+  else if (act === 'dupSub') dupSelectedSub();
+  else if (act === 'closeSheet') closeSheet();
   else if (act === 'deselect') deselect();
   else if (act === 'setSpeed') setClipSpeed(+el.dataset.val);
   else if (act === 'setFit') setClipFit(el.dataset.val);
@@ -3032,19 +4049,36 @@ sheetEl.addEventListener('click', (e) => {
   }
 });
 
-/* swipe down on the sheet grip to close */
+/* swipe down on the sheet grip to close (follows the finger a little) */
 (() => {
   let startY = null;
+  let dy = 0;
+  const reset = () => {
+    startY = null;
+    dy = 0;
+    sheetEl.style.transform = '';
+    sheetEl.style.opacity = '';
+  };
   sheetEl.addEventListener('pointerdown', (e) => {
     if (!e.target.closest('[data-grip]')) return;
     startY = e.clientY;
+    dy = 0;
     try { e.target.setPointerCapture(e.pointerId); } catch {}
+  });
+  sheetEl.addEventListener('pointermove', (e) => {
+    if (startY === null) return;
+    dy = Math.max(0, e.clientY - startY);
+    sheetEl.style.transform = `translateY(${Math.min(dy * 0.6, 46)}px)`;
+    sheetEl.style.opacity = String(Math.max(0.55, 1 - dy / 220));
   });
   sheetEl.addEventListener('pointerup', (e) => {
     if (startY === null) return;
-    if (e.clientY - startY > 40) closeSheet();
-    startY = null;
+    const moved = e.clientY - startY;
+    const shouldClose = moved > 44 || (moved > 0 && e.clientY - startY > 22 && dy > 30);
+    reset();
+    if (shouldClose) closeSheet();
   });
+  sheetEl.addEventListener('pointercancel', reset);
 })();
 
 /* ---------- audio (BGM) ---------- */
@@ -3087,7 +4121,7 @@ const rec = {
   arming: false, micReady: false, gesture: null,
   countdownTimer: 0, countdownSeq: 0,
   analyser: null, srcNode: null, waveBuf: null, levels: [], lastSample: 0,
-  review: null,
+  review: null, showFx: false, effectPreset: 'none', discard: false,
   finalizing: false
 };
 
@@ -3303,14 +4337,10 @@ function onMicCancel() {
 /* ---- countdown → recording ---- */
 function beginCountdown() {
   if (!clips.length) { showToast('먼저 영상을 추가해 주세요'); releaseMic(); renderSheet(); return; }
-  const total = totalDuration();
-  if (globalTime >= total - 0.1) {
-    showToast('플레이헤드를 녹음 시작 지점으로 옮겨 주세요');
-    releaseMic(); renderSheet(); return;
-  }
+  const total = projectDuration();
   if (!rec.stream) { renderSheet(); return; }
   if (isPlaying) togglePlay();
-  rec.startTime = clamp(globalTime, 0, Math.max(0, total - 0.1));
+  rec.startTime = clamp(globalTime, 0, Math.max(0, total));
   /* the mic tap is a gesture: prime the preview videos now so the muted
      (project-muted) playback after the countdown is allowed on iOS */
   primeVideosForPlayback(true);
@@ -3362,15 +4392,19 @@ function startVoiceRecording(mode) {
   rec.chunks = [];
   rec.mode = mode || 'tap';
   rec.phase = 'recording';
-  rec.startTime = clamp(globalTime, 0, Math.max(0, totalDuration() - 0.1));
+  rec.startTime = clamp(globalTime, 0, Math.max(0, projectDuration()));
   rec.t0 = performance.now();
   rec.elapsed = 0;
   rec.levels = [];
   rec.lastSample = 0;
+  haptic(16);
   media.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
   media.onstop = () => finalizeRecording();
   try {
-    media.start(250);
+    /* No timeslice: browsers keep the container header with the whole
+       recording, and the last chunk can never be lost. The live waveform
+       comes from the AnalyserNode, not from the chunks. */
+    media.start();
   } catch (e) {
     console.warn('recorder start failed', e);
     rec.media = null;
@@ -3434,22 +4468,30 @@ function tickRecording() {
   if (meta && rec.phase === 'recording') meta.textContent = fmtTime(rec.elapsed);
   updateRecBadge();
   drawRecLive();
-  const room = Math.max(0.2, totalDuration() - rec.startTime);
-  if (rec.elapsed >= Math.min(120, room) - 0.03) stopVoiceRecording();
+  /* Growing the project is fine (CapCut extends the timeline); only a very
+     long take is capped to protect memory on a phone. */
+  if (rec.elapsed >= 120) stopVoiceRecording();
 }
 
 function stopVoiceRecording() {
   if (rec.phase !== 'recording') return;
   rec.phase = 'stopping';
+  haptic(12);
   clearInterval(rec.timer);
   stopRecPlayback();
   const media = rec.media;
   let stopped = false;
   if (media && media.state !== 'inactive') {
+    try { media.requestData(); } catch {}
     try { media.stop(); stopped = true; } catch {}
   }
   renderSheet();
   if (!stopped) finalizeRecording();
+  /* some mobile engines drop the final stop event; never lose the take */
+  clearTimeout(rec.stopWatch);
+  rec.stopWatch = setTimeout(() => {
+    if (rec.phase === 'stopping') { console.warn('recorder stop watchdog'); finalizeRecording(); }
+  }, 1500);
 }
 
 async function finalizeRecording() {
@@ -3457,8 +4499,23 @@ async function finalizeRecording() {
   if (rec.phase === 'review' || rec.phase === 'idle') return;
   rec.finalizing = true;
   clearInterval(rec.timer);
+  clearTimeout(rec.stopWatch);
   removeRecLive();
   hideRecBadge();
+  if (rec.discard) {
+    rec.discard = false;
+    rec.media = null;
+    rec.chunks = [];
+    releaseMic();
+    rec.phase = 'idle';
+    rec.finalizing = false;
+    activeSheet = null;
+    sel = { type: null, id: null };
+    toolGroup = 'main';
+    renderAll();
+    showToast('녹음을 취소했어요');
+    return;
+  }
   const chunks = rec.chunks.slice();
   const mime = rec.mime;
   const start = rec.startTime;
@@ -3479,13 +4536,14 @@ async function finalizeRecording() {
     const blob = new Blob(chunks, { type: chunks[0].type || mime || 'audio/webm' });
     const buffer = await decodeAudioDataSafe(await blob.arrayBuffer());
     if (!buffer || !buffer.duration) throw new Error('empty recording');
-    rec.review = { buffer, dur: buffer.duration, effect: 'none', playing: false, endTimer: 0, startAt: start };
+    rec.review = { buffer, dur: buffer.duration, effect: normEffect(rec.effectPreset), playing: false, endTimer: 0, startAt: start };
     rec.phase = 'review';
     rec.finalizing = false;
     activeSheet = 'voice';
     renderDock();
     renderSheet();
     renderTimeline();
+    syncReadout();
     showToast('녹음 완료 · 변조를 고르고 확인을 눌러 주세요');
   } catch (e) {
     console.warn('record decode failed', e);
@@ -3529,10 +4587,10 @@ function drawRecLive() {
     el = document.getElementById('recLiveBlock');
     if (!el) return;
   }
-  const total = totalDuration();
+  const total = Math.max(projectDuration(), rec.startTime + rec.elapsed + 0.2);
   const start = clamp(rec.startTime, 0, Math.max(0, total));
   const now = clamp(isPlaying ? globalTime : start + rec.elapsed, start + 0.08, Math.max(start + 0.08, total));
-  const width = Math.max(10, Math.round(Math.min(now - start, Math.max(0.1, total - start)) * pxPerSec));
+  const width = Math.max(10, Math.round((now - start) * pxPerSec));
   el.style.left = Math.round(start * pxPerSec) + 'px';
   el.style.width = width + 'px';
 
@@ -3575,10 +4633,10 @@ function paintLevels(cv, levels) {
   if (!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, cssW, cssH);
-  c.fillStyle = 'rgba(245, 183, 73, 0.16)';
+  c.fillStyle = 'rgba(53, 181, 229, 0.12)';
   c.fillRect(0, 0, cssW, cssH);
   const mid = cssH / 2;
-  c.fillStyle = '#f5b749';
+  c.fillStyle = '#35b5e5';
   if (!levels.length) {
     c.fillRect(0, mid - 1, cssW, 2);
     return;
@@ -3641,7 +4699,7 @@ function drawReviewWave() {
   const n = peaks.length;
   const bw = w / n;
   const mid = h / 2;
-  c.fillStyle = 'rgba(245, 183, 73, 0.9)';
+  c.fillStyle = '#35b5e5';
   for (let i = 0; i < n; i++) {
     const amp = clamp(peaks[i] * 2.6, 0.05, 1);
     const bh = Math.max(2, amp * (h - 8));
@@ -3705,8 +4763,8 @@ function disposeReview() {
 function confirmRecording() {
   const rv = rec.review;
   if (!rv) return;
-  const total = totalDuration();
-  const at = clamp(rv.startAt, 0, Math.max(0, total - 0.1));
+  const total = projectDuration();
+  const at = clamp(rv.startAt, 0, Math.max(0, total));
   const vc = {
     id: newId('v'), name: voiceNameSeq(), buffer: rv.buffer,
     start: at, offset: 0, dur: rv.buffer.duration, volume: 1, voiceEffect: normEffect(rv.effect)
@@ -3717,6 +4775,8 @@ function confirmRecording() {
   rec.phase = 'idle';
   activeSheet = null;
   sel = { type: null, id: null };
+  lastSelKey = 'null:null';
+  toolGroup = 'main';
   renderAll();
   drawComposition(globalTime);
   showToast('녹음을 더빙 트랙에 넣었어요');
@@ -3838,7 +4898,7 @@ async function ensureClipEffectReady(c) {
 }
 
 async function renderMixedAudio() {
-  const total = totalDuration();
+  const total = projectDuration();
   if (total <= 0.1) return null;
   const maxAudio = isIOS ? 180 : 300;
   if (total > maxAudio) { audioSkipped = true; return null; }
@@ -3850,7 +4910,7 @@ async function renderMixedAudio() {
   let acc = 0;
   for (const c of clips) {
     const len = clipLen(c);
-    if (c.kind === 'video') {
+    if (c.kind === 'video' && !projectMuted) {
       const buf = await decodeClipAudio(c);
       if (buf) {
         try {
@@ -3909,6 +4969,9 @@ async function startExport() {
   audioSkipped = false;
   updateChrome();
   const prevTime = globalTime;
+  const prevW = canvas.width, prevH = canvas.height;
+  const dims = exportDims();
+  canvas.width = dims.w; canvas.height = dims.h;
 
   $('#exportModal').classList.add('open');
   $('#exportTitle').textContent = '영상 내보내는 중';
@@ -3977,6 +5040,10 @@ async function startExport() {
     globalTime = prevTime;
     await seekGlobal(prevTime);
   } finally {
+    canvas.width = prevW;
+    canvas.height = prevH;
+    fitCanvas();
+    drawComposition(globalTime);
     exporting = false;
     updateChrome();
   }
@@ -3998,12 +5065,12 @@ function finishUnsupported() {
 async function exportWithMediabunny() {
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, getFirstEncodableAudioCodec } = mbMod;
   if (!Output || !CanvasSource) throw new Error('mediabunny exports missing');
-  const fps = 30;
-  const total = totalDuration();
+  const fps = exportFps;
+  const total = projectDuration();
   if (total <= 0) throw new Error('empty');
   const totalFrames = Math.max(1, Math.ceil(total * fps));
 
-  /* H.264 needs even dimensions; iOS encoders are picky about odd sizes */
+  /* export size comes from the quality chip (720p / 1080p) + chosen ratio */
   const w = Math.max(2, Math.floor(canvas.width / 2) * 2);
   const h = Math.max(2, Math.floor(canvas.height / 2) * 2);
   if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; }
@@ -4157,7 +5224,7 @@ async function exportWithMediaRecorder() {
     exportUnsupported = true;
     return null;
   }
-  const stream = canvas.captureStream(30);
+  const stream = canvas.captureStream(exportFps);
   const ga = ensureFallbackAudio();
   const wantsAudio = clips.some((c) => c.kind === 'video') || !!bgm.audio || voiceClips.length > 0;
   if (ga && wantsAudio) {
@@ -4167,7 +5234,7 @@ async function exportWithMediaRecorder() {
       if (!g) return;
       const eff = normEffect(c.voiceEffect);
       try {
-        g.gain.value = (eff !== 'none' && c.audioBuf) ? 0 : clamp(c.volume, 0, 1);
+        g.gain.value = (projectMuted || (eff !== 'none' && c.audioBuf)) ? 0 : clamp(c.volume, 0, 1);
       } catch {}
     });
     if (bgm.audio) {
@@ -4193,7 +5260,7 @@ async function exportWithMediaRecorder() {
   const doneP = new Promise((res) => { recd.onstop = res; });
   recd.start(250);
 
-  const total = totalDuration();
+  const total = projectDuration();
   globalTime = 0;
   playingClipIds.clear();
   applyPlayState(0.001);
@@ -4220,6 +5287,109 @@ async function exportWithMediaRecorder() {
   return { blob: new Blob(chunks, { type: outType }), ext: outType.includes('mp4') ? 'mp4' : 'webm' };
 }
 
+/* ---------- CapCut shell helpers ---------- */
+function exportDims() {
+  const r = RATIOS[ratioIdx] || RATIOS[0];
+  const aspect = r.w / r.h;
+  let w, h;
+  if (aspect >= 1) { h = exportRes; w = Math.round(exportRes * aspect); }
+  else { w = exportRes; h = Math.round(exportRes / aspect); }
+  return { w: Math.max(2, Math.floor(w / 2) * 2), h: Math.max(2, Math.floor(h / 2) * 2) };
+}
+function updateResLabel() {
+  const el = $('#ratioLbl');
+  if (el) el.textContent = exportRes + 'p';
+}
+function setRatio(i) {
+  ratioIdx = clamp(Number(i) || 0, 0, RATIOS.length - 1);
+  const r = RATIOS[ratioIdx];
+  canvas.width = r.w;
+  canvas.height = r.h;
+  fitCanvas();
+  drawComposition(globalTime);
+  renderDock();
+  if (activeSheet) renderSheet();
+  showToast('화면 비율 · ' + r.label);
+}
+async function toggleFullscreen() {
+  try {
+    if (!document.fullscreenElement) {
+      const el = document.documentElement;
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else showToast('이 화면은 전체화면을 지원하지 않아요');
+    } else {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    }
+  } catch (e) { showToast('이 화면은 전체화면을 지원하지 않아요'); }
+}
+function askNewProject() {
+  if (!clips.length && !voiceClips.length && !subtitles.length) { showToast('새 프로젝트를 시작할 수 있어요'); return; }
+  $('#confirmModal').classList.add('open');
+}
+function newProject() {
+  $('#confirmModal').classList.remove('open');
+  if (recBusy()) { if (rec.phase === 'recording') { rec.discard = true; stopVoiceRecording(); } else cancelCountdown(); }
+  if (rec.phase === 'review') disposeReview();
+  clips.forEach((c) => {
+    detachClipMedia(c);
+    if (c.url) { try { URL.revokeObjectURL(c.url); } catch {} }
+  });
+  if (bgm.url) { try { URL.revokeObjectURL(bgm.url); } catch {} }
+  if (bgm.audio) { try { bgm.audio.pause(); } catch {} }
+  clips = [];
+  subtitles = [];
+  voiceClips = [];
+  bgm = { name: '', url: '', audio: null, buffer: null, volume: 0.45 };
+  filterState.preset = 'none'; filterState.brightness = 100; filterState.contrast = 100;
+  projectMuted = false;
+  hist.undo = []; hist.redo = [];
+  globalTime = 0;
+  sel = { type: null, id: null };
+  activeSheet = null;
+  toolGroup = 'main';
+  rec.phase = 'idle';
+  rec.review = null;
+  renderAll();
+  updateHistoryButtons();
+  fitCanvas();
+  drawComposition(0);
+  showToast('새 프로젝트를 시작했어요');
+}
+function discardVoice() {
+  if (rec.phase === 'recording') { rec.discard = true; stopVoiceRecording(); return; }
+  if (rec.phase === 'countdown') { cancelCountdown(); }
+  if (rec.phase === 'review') disposeReview();
+  if (rec.phase === 'stopping' || rec.phase === 'decoding') { showToast('녹음을 정리하고 있어요'); return; }
+  activeSheet = null;
+  sel = { type: null, id: null };
+  toolGroup = 'main';
+  renderAll();
+}
+function recDone() {
+  if (rec.phase === 'review') { confirmRecording(); return; }
+  if (rec.phase === 'recording') { stopVoiceRecording(); return; }
+  if (recBusy()) return;
+  activeSheet = null;
+  renderAll();
+}
+function dupSelectedSub() {
+  const sb = subtitles.find((x) => x.id === sel.id);
+  if (!sb) return;
+  pushHistory();
+  const dur = projectDuration();
+  const start = Math.min(dur, sb.start + 0.2);
+  const copy = { ...sb, id: newId('s'), start, end: Math.max(start + 0.4, Math.min(dur, sb.end + 0.2)) };
+  subtitles.push(copy);
+  sel = { type: 'sub', id: copy.id };
+  activeSheet = 'sub';
+  toolGroup = 'text';
+  renderAll();
+  drawComposition(globalTime);
+  showToast('자막을 복제했어요');
+}
+
 /* ---------- wiring ---------- */
 function pickMedia() {
   const inp = $('#videoInput');
@@ -4228,15 +5398,18 @@ function pickMedia() {
   try { inp.click(); } catch (e) { showToast('파일 선택창을 열지 못했어요'); }
 }
 $('#emptyAddBtn').addEventListener('click', pickMedia);
-/* Copy the FileList first, then clear the input: clearing before reading can
-   drop the files on iOS. */
+/* Copy the FileList first and clear the input only after the loader has used
+   the files: on iOS the picker hands over a temporary copy that can disappear
+   when the input is reset too early, which shows up as “이 영상을 읽지 못했어요”. */
 function bindFileInput(id, handler) {
   const el = $('#' + id);
   el.addEventListener('change', (e) => {
     const files = Array.from(e.target.files || []);
-    try { e.target.value = ''; } catch {}
     if (!files.length) { showToast('파일을 선택하지 않았어요'); return; }
-    handler(files);
+    Promise.resolve()
+      .then(() => handler(files))
+      .catch((err) => console.warn('file handler failed', err))
+      .finally(() => setTimeout(() => { try { e.target.value = ''; } catch {} }, 1200));
   });
 }
 bindFileInput('videoInput', handleMediaFiles);
@@ -4244,15 +5417,23 @@ bindFileInput('audioInput', (files) => handleAudioFile(files));
 bindFileInput('voiceInput', handleVoiceFiles);
 $('#undoBtn').addEventListener('click', undo);
 $('#redoBtn').addEventListener('click', redo);
-$('#ratioBtn').addEventListener('click', () => {
-  ratioIdx = (ratioIdx + 1) % RATIOS.length;
-  const r = RATIOS[ratioIdx];
-  canvas.width = r.w;
-  canvas.height = r.h;
-  $('#ratioLbl').textContent = r.label;
-  fitCanvas();
-  drawComposition(globalTime);
+$('#ratioBtn').addEventListener('click', () => { openSheet('export'); });
+$('#muteBtn').addEventListener('click', () => {
+  projectMuted = !projectMuted;
+  haptic(10);
+  clips.forEach((c) => {
+    if (!c.video) return;
+    const effectAudio = normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf;
+    c.video.muted = projectMuted || effectAudio || (rec.phase === 'recording' && rec.muteProject);
+    c.video.volume = projectMuted ? 0 : clamp(c.volume, 0, 1);
+  });
+  renderTimeline();
+  showToast(projectMuted ? '클립 오디오를 껐어요' : '클립 오디오를 켰어요');
 });
+$('#fullscreenBtn').addEventListener('click', toggleFullscreen);
+$('#newProjectBtn').addEventListener('click', askNewProject);
+$('#confirmCancel').addEventListener('click', () => $('#confirmModal').classList.remove('open'));
+$('#confirmOk').addEventListener('click', newProject);
 $('#playBtn').addEventListener('click', togglePlay);
 $('#framePrev').addEventListener('click', () => { if (clips.length && !recBusy()) seekGlobal(globalTime - 1 / 30); });
 $('#frameNext').addEventListener('click', () => { if (clips.length && !recBusy()) seekGlobal(globalTime + 1 / 30); });
@@ -4267,17 +5448,33 @@ function zoomTimeline(delta) {
   scrollToTime();
 }
 
-window.addEventListener('resize', () => { updateDockHeight(); fitCanvas(); layoutSheetMax(); });
+updateResLabel();
+window.addEventListener('resize', () => { updateDockHeight(); fitCanvas(); layoutSheetMax(); placeToast(); });
+
+/* long-press on the timeline/preview must not open the browser's image or
+   link menu (iOS callout, Android context menu) */
+document.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('#tlContent, .canvas-frame, .v-clip, .sub-block, .voice-block')) e.preventDefault();
+});
 
 /* ---------- debug hooks (used by automated tests) ---------- */
 window.__cut = {
   get clips() { return clips; },
   get voiceClips() { return voiceClips; },
+  get subtitles() { return subtitles; },
   get total() { return totalDuration(); },
+  get project() { return projectDuration(); },
+  get sheet() { return activeSheet; },
+  get tool() { return toolGroup; },
+  get pxPerSec() { return pxPerSec; },
+  get muted() { return projectMuted; },
+  get exportQuality() { return { res: exportRes, fps: exportFps }; },
   get bgm() { return bgm; },
   get history() { return hist; },
   get effects() { return VOICE_EFFECTS; },
   get engine() { return { mbStatus, webcodecs: hasWebCodecsNow(), ios: isIOS }; },
+  probeVideoWithMediabunny,
+  videoLoadErrorText,
   setVoiceEffect(id, eff) {
     const vc = voiceClips.find((v) => v.id === id);
     if (vc) { vc.voiceEffect = normEffect(eff); return true; }
