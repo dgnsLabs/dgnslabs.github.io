@@ -1051,6 +1051,9 @@
   .tool-row .dock-btn.active { color: var(--capcut-blue); }
   .tool-row .dock-btn.danger { color: #ff5b6e; }
   .tool-row .dock-btn.back { flex: 0 0 44px; width: 44px; color: #fff; }
+  /* a selected voiceover shows six tools (속도·볼륨·음성변환·미리듣기·삭제 + 뒤로):
+     narrow them so the row fits a 390px phone without a sideways swipe */
+  .tool-row.voice-tools .dock-btn { flex-basis: 62px; width: 62px; }
   .tool-row .dock-btn.back svg { width: 24px; height: 24px; }
   .no-clips .toolbar { display: none; }
 
@@ -2962,6 +2965,7 @@ function ratioGlyph(label) {
 
 function renderDock() {
   document.body.classList.toggle('no-clips', clips.length === 0);
+  dockEl.classList.toggle('voice-tools', sel.type === 'voice' && toolGroup === 'audio');
   if (!clips.length) {
     dockEl.innerHTML = '';
     dockEl.style.display = '';
