@@ -784,6 +784,12 @@
     height: 100vh; height: -webkit-fill-available; height: 100dvh;
     width: 100%; padding: 0 0 calc(64px + env(safe-area-inset-bottom)); gap: 0; background: #000;
   }
+  /* a tool panel opens over the bottom edge; the editor column shortens so the
+     timeline (and its audio lanes) stays visible above it, like CapCut */
+  body.panel-open .app {
+    padding-bottom: calc(var(--dock-h, 64px) + env(safe-area-inset-bottom));
+  }
+  body.panel-open .tl-zoom { display: none; }
   @supports (height: 100dvh) { .app { height: 100dvh; } }
 
   /* ---- top bar ---- */
@@ -1001,6 +1007,28 @@
   .voice-block > span { position: relative; z-index: 2; text-shadow: 0 1px 2px rgba(0,0,0,.65); }
   .voice-block.selected { border-color: #fff; background: #276c8d; }
   .voice-block::before, .bgm-block::before { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
+  /* a selected take is framed exactly like a video clip: white border and a
+     white trim cap on each end (the caps only exist while it is selected) */
+  .voice-block { overflow: visible; }
+  .voice-block.selected {
+    border: 2px solid #fff; background: #276c8d;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+  }
+  .voice-block > span { flex: 1 1 auto; min-width: 0; }
+  .voice-block .trim-handle { display: none; }
+  .voice-block.selected .trim-handle { display: flex; }
+  /* once selected, a sideways drag moves the take instead of scrolling */
+  .voice-block.selected { touch-action: none; }
+  .voice-block.selected canvas { border-radius: 1px; }
+  /* 희미하게: the faded edge of the take is shaded like CapCut's fade ramp */
+  .voice-block .vfade {
+    position: absolute; top: 0; bottom: 0; pointer-events: none; z-index: 3;
+    background: linear-gradient(90deg, rgba(2, 12, 18, 0.78), rgba(2, 12, 18, 0));
+  }
+  .voice-block .vfade.out {
+    right: 0;
+    background: linear-gradient(270deg, rgba(2, 12, 18, 0.78), rgba(2, 12, 18, 0));
+  }
   .track-add {
     position: absolute; left: 0; top: 0; height: 100%;
     padding: 0 12px; border-radius: 3px;
@@ -1051,9 +1079,9 @@
   .tool-row .dock-btn.active { color: var(--capcut-blue); }
   .tool-row .dock-btn.danger { color: #ff5b6e; }
   .tool-row .dock-btn.back { flex: 0 0 44px; width: 44px; color: #fff; }
-  /* a selected voiceover shows six tools (속도·볼륨·음성변환·미리듣기·삭제 + 뒤로):
-     narrow them so the row fits a 390px phone without a sideways swipe */
-  .tool-row.voice-tools .dock-btn { flex-basis: 62px; width: 62px; }
+  /* a selected voiceover shows the CapCut audio row — 녹음·분할·볼륨·복제·삭제·
+     속도·희미하게·음성변조 — which scrolls sideways like the real app */
+  .tool-row.voice-tools .dock-btn { flex-basis: 64px; width: 64px; }
   .tool-row .dock-btn.back svg { width: 24px; height: 24px; }
   .no-clips .toolbar { display: none; }
 
@@ -1463,6 +1491,7 @@ const ICONS = {
   split: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18" stroke-dasharray="2 2"/><rect x="3" y="6" width="6" height="12" rx="1.5" fill="currentColor" fill-opacity="0.22"/><rect x="15" y="6" width="6" height="12" rx="1.5" fill="currentColor" fill-opacity="0.22"/></svg>`,
   speed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4a8 8 0 108 8" fill="currentColor" fill-opacity="0.16"/><path d="M12 12l4.5-4.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>`,
   vol: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="currentColor" fill-opacity="0.22"/><path d="M17.5 8.5a5 5 0 010 7"/></svg>`,
+  fade: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v3h3v3h3v3h3v3h3v3h-4" fill="currentColor" fill-opacity="0.16"/><path d="M4 19h4v-3h3v-3h3v-3h3V7h3V4"/></svg>`,
   dup: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" fill-opacity="0.22"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg>`,
   del: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13" fill="currentColor" fill-opacity="0.2"/></svg>`,
   text: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 6.5V5h14v1.5M12 5v14M9 19h6"/></svg>`,
@@ -1601,6 +1630,32 @@ function voiceSrcSpan(v) {
   return Math.min(v.dur * voiceRate(v), avail);
 }
 function voiceDurAt(v, rate) { return Math.max(0.1, voiceSrcSpan(v) / clamp(rate, 0.5, 3)); }
+
+/* ---------- voice lanes (음성 녹음 1·2…) ----------
+   CapCut stacks takes that overlap in time onto their own rows: the first take
+   sits on lane 0, and a take added on top of it drops to lane 1. The layout is
+   recomputed from the times alone (earliest start first, lowest free lane), so
+   it stays tidy after trims, moves, splits and undo. */
+const VOICE_LANE_H = 32;
+const VOICE_LANE_GAP = 5;
+function voiceLaneStep() { return VOICE_LANE_H + VOICE_LANE_GAP; }
+function voiceFadeIn(v) { return clamp(+((v && v.fadeIn) || 0), 0, Math.min(3, v.dur)); }
+function voiceFadeOut(v) { return clamp(+((v && v.fadeOut) || 0), 0, Math.min(3, v.dur)); }
+function relayoutVoiceLanes() {
+  const order = voiceClips.map((v, i) => ({ v, i }))
+    .sort((a, b) => a.v.start - b.v.start || a.i - b.i);
+  const ends = [];
+  for (const { v } of order) {
+    const end = v.start + Math.max(0.1, v.dur);
+    let lane = ends.findIndex((e) => e <= v.start + 0.02);
+    if (lane < 0) { lane = ends.length; ends.push(0); }
+    ends[lane] = end;
+    v.lane = lane;
+  }
+  return ends.length;
+}
+function voiceLaneCount() { return Math.max(1, ...voiceClips.map((v) => (v.lane | 0) + 1)); }
+
 function speedLabel(rate) {
   const r = Math.round(rate * 100) / 100;
   return (r === Math.round(r) ? r.toFixed(1) : String(r)) + 'x';
@@ -2200,23 +2255,48 @@ function buildVoiceChain(ctx, effectId, startAt, dur) {
   };
 }
 
-/* Plays one buffer through the selected effect graph. */
+/* Plays one buffer through the selected effect graph. opts.fadeIn/fadeOut are
+   timeline seconds at the block's outer edges (희미하게), so the same ramp runs
+   in the preview, the export mix and the recorder fallback. */
 function playBufferWithEffect(ctx, dest, buffer, effectId, opts) {
   const o = opts || {};
   if (!buffer) return null;
   const buf = effectedBuffer(buffer, effectId);
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  if (o.speed && o.speed !== 1) src.playbackRate.value = o.speed;
+  const speed = o.speed && o.speed > 0 ? o.speed : 1;
+  if (speed !== 1) src.playbackRate.value = speed;
   const gain = ctx.createGain();
-  gain.gain.value = clamp(o.gain === undefined ? 1 : o.gain, 0, 1);
+  const gv = clamp(o.gain === undefined ? 1 : o.gain, 0, 1);
+  gain.gain.value = gv;
   const chain = buildVoiceChain(ctx, effectId, o.when || 0, o.dur || 0);
   src.connect(gain);
   gain.connect(chain.input);
   chain.output.connect(dest);
   const offset = clamp(o.offset || 0, 0, Math.max(0, buf.duration - 0.02));
   const dur = Math.min(o.dur || buf.duration - offset, Math.max(0.02, buf.duration - offset));
-  src.start(o.when || 0, offset, dur);
+  const when = o.when || 0;
+  /* the source duration is shortened by the rate, so the audible window on the
+     timeline is dur / speed — fade times are timeline seconds */
+  const outDur = Math.max(0.02, dur / speed);
+  let fi = clamp(o.fadeIn || 0, 0, outDur);
+  let fo = clamp(o.fadeOut || 0, 0, outDur);
+  if (fi + fo > outDur) {
+    const k = outDur / (fi + fo);
+    fi *= k; fo *= k;
+  }
+  try {
+    if (fi > 0.004) {
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(gv, when + fi);
+    }
+    if (fo > 0.004) {
+      const holdUntil = Math.max(when + fi, when + outDur - fo);
+      if (holdUntil > when) gain.gain.setValueAtTime(gv, holdUntil);
+      gain.gain.linearRampToValueAtTime(0.0001, when + outDur);
+    }
+  } catch (e) { console.warn('fade ramp failed', e); }
+  src.start(when, offset, dur);
   return { src, chain };
 }
 
@@ -2267,7 +2347,8 @@ function startVoicePreview(from) {
       const dur = srcSpan - srcSkip;
       if (dur <= 0.02) return;
       const res = playBufferWithEffect(ac, ac.destination, vc.buffer, vc.voiceEffect, {
-        when, offset: vc.offset + srcSkip, dur, gain: vc.volume, speed: rate
+        when, offset: vc.offset + srcSkip, dur, gain: vc.volume, speed: rate,
+        fadeIn: Math.max(0, voiceFadeIn(vc) - skip), fadeOut: voiceFadeOut(vc)
       });
       if (res) voiceNodes.push(res.src, res.chain);
     });
@@ -2295,7 +2376,8 @@ function previewVoiceClip(vc) {
   stopVoicePreview();
   try {
     const res = playBufferWithEffect(ac, ac.destination, vc.buffer, vc.voiceEffect, {
-      offset: vc.offset, dur: voiceSrcSpan(vc), gain: vc.volume, speed: voiceRate(vc)
+      offset: vc.offset, dur: voiceSrcSpan(vc), gain: vc.volume, speed: voiceRate(vc),
+      fadeIn: voiceFadeIn(vc), fadeOut: voiceFadeOut(vc)
     });
     if (res) voiceNodes.push(res.src, res.chain);
   } catch (e) { console.warn('preview failed', e); }
@@ -2849,23 +2931,59 @@ function renderTimeline() {
     })() + addBtn;
   }
 
-  /* audio track: voiceover blocks with a real waveform + BGM, or + 오디오 추가 */
+  /* audio track: voiceover takes stacked onto lanes (음성 녹음 1·2…) with a
+     real waveform, the BGM on a row of its own under them, or + 오디오 추가 */
   const at = $('#voiceTrack');
   at.style.width = contentW + 'px';
   const realTotal = totalDuration();
+  const lanes = relayoutVoiceLanes();
+  const laneStep = voiceLaneStep();
+  const bgmLane = bgm.name ? lanes : -1;
+  /* the audio row keeps its 32px height even with no take yet (the gutter icon
+     opens 오디오), so the section height below counts at least one lane */
+  const laneCount = Math.max(1, bgmLane >= 0 ? lanes + 1 : lanes);
+  const voiceH = laneCount * VOICE_LANE_H + (laneCount - 1) * VOICE_LANE_GAP;
+  at.style.height = voiceH + 'px';
+  /* the gutter labels follow the track heights so 음성/텍스트 rows stay lined up */
+  const tgAudio = document.querySelector('.tl-gutter .tg-row.tg-audio');
+  if (tgAudio) {
+    tgAudio.style.height = voiceH + 'px';
+    tgAudio.style.minHeight = voiceH + 'px';
+    tgAudio.style.marginTop = '11px';
+  }
+  const tlEl = document.querySelector('.timeline');
+  if (tlEl) {
+    const needH = 131 + voiceH;
+    if (activeSheet) {
+      /* a panel is open: the tracks sit right above it, so the section is
+         exactly as tall as the rows need (no dead space, nothing clipped) */
+      tlEl.style.height = Math.round(Math.max(150, needH)) + 'px';
+    } else {
+      const baseH = clamp(window.innerHeight * 0.36, 226, 340);
+      tlEl.style.height = needH > baseH ? Math.round(needH) + 'px' : '';
+    }
+  }
   let ab = voiceClips.map((v) => {
     const left = Math.round(Math.max(0, v.start) * pxPerSec);
     const w = Math.max(40, Math.round(v.dur * pxPerSec));
     const selected = sel.type === 'voice' && sel.id === v.id;
     const rate = voiceRate(v);
+    const lane = Math.max(0, v.lane | 0);
+    const fi = voiceFadeIn(v);
+    const fo = voiceFadeOut(v);
     const spd = `<b class="v-spd${rate !== 1 ? ' on' : ''}">${speedLabel(rate)}</b>`;
-    return `<div class="voice-block ${selected ? 'selected' : ''}" data-id="${v.id}" style="left:${left}px;width:${w}px" title="${esc(v.name)}${rate !== 1 ? ' · ' + speedLabel(rate) : ''}">
+    const fade = (fi > 0.05 ? `<i class="vfade in" style="width:${clamp(fi / v.dur * 100, 2, 60)}%"></i>` : '') +
+      (fo > 0.05 ? `<i class="vfade out" style="width:${clamp(fo / v.dur * 100, 2, 60)}%"></i>` : '');
+    return `<div class="voice-block ${selected ? 'selected' : ''}" data-id="${v.id}" data-lane="${lane + 1}" style="left:${left}px;top:${lane * laneStep}px;width:${w}px" title="${esc(v.name)}${rate !== 1 ? ' · ' + speedLabel(rate) : ''}${fi > 0.05 || fo > 0.05 ? ` · 페이드 ${fi.toFixed(1)}s/${fo.toFixed(1)}s` : ''}">
       <canvas data-voice="${v.id}"></canvas>
-      <span>${spd}${esc(v.name)}${normEffect(v.voiceEffect) !== 'none' ? ' · ' + esc(voiceEffectName(v.voiceEffect)) : ''}</span></div>`;
+      <span>${spd}${esc(v.name)}${normEffect(v.voiceEffect) !== 'none' ? ' · ' + esc(voiceEffectName(v.voiceEffect)) : ''}${fade}</span>
+      <div class="trim-handle left" data-side="left" data-trim-voice="${v.id}"></div>
+      <div class="trim-handle right" data-side="right" data-trim-voice="${v.id}"></div>
+    </div>`;
   }).join('');
   if (bgm.name) {
     const bRate = bgmRate();
-    ab += `<div class="bgm-block" data-act="audioMenu" style="left:0;width:${Math.max(90, Math.round(realTotal * pxPerSec))}px">${esc(bgm.name)}${bRate !== 1 ? ` <b class="v-spd on">${speedLabel(bRate)}</b>` : ''}</div>`;
+    ab += `<div class="bgm-block" data-act="audioMenu" style="left:0;top:${bgmLane * laneStep}px;width:${Math.max(90, Math.round(realTotal * pxPerSec))}px">${esc(bgm.name)}${bRate !== 1 ? ` <b class="v-spd on">${speedLabel(bRate)}</b>` : ''}</div>`;
   }
   if (!voiceClips.length && !bgm.name) {
     ab = `<button type="button" class="track-add" data-act="audioMenu" style="left:0;width:${Math.max(230, contentW)}px">
@@ -2944,6 +3062,8 @@ function toolItem(act, label, icon, cls = '', val = null) {
     (act === 'audio' && activeSheet === 'audio') ||
     (act === 'speed' && activeSheet === 'speed') ||
     (act === 'vspeed' && activeSheet === 'vspeed') ||
+    (act === 'vvol' && activeSheet === 'vvol') ||
+    (act === 'vfade' && activeSheet === 'vfade') ||
     (act === 'vol' && activeSheet === 'vol') ||
     (act === 'voicefx' && activeSheet === 'voicefx') ||
     (act === 'look' && activeSheet === 'look') ||
@@ -3000,12 +3120,16 @@ function renderDock() {
       toolItem('del', '삭제', ICONS.del, 'danger');
   } else if (toolGroup === 'audio') {
     if (sel.type === 'voice') {
+      /* CapCut's take row, minus the server-AI items it cannot do offline */
       html = backItem() +
+        toolItem('voice', '녹음', ICONS.mic) +
+        toolItem('splitVoice', '분할', ICONS.split) +
+        toolItem('vvol', '볼륨', ICONS.vol) +
+        toolItem('dupVoice', '복제', ICONS.dup) +
+        toolItem('delVoice', '삭제', ICONS.del, 'danger') +
         toolItem('vspeed', '속도', ICONS.speed) +
-        toolItem('vol', '볼륨', ICONS.vol) +
-        toolItem('voicefx', '음성변환', ICONS.mic) +
-        toolItem('previewVoice', '미리듣기', ICONS.play) +
-        toolItem('delVoice', '삭제', ICONS.del, 'danger');
+        toolItem('vfade', '희미하게', ICONS.fade) +
+        toolItem('voicefx', '음성변조', ICONS.mic);
     } else {
       html = backItem() +
         toolItem('audio', 'BGM', ICONS.audio) +
@@ -3123,7 +3247,45 @@ function renderSheet() {
   panel.setAttribute('aria-hidden', 'false');
   let html = '';
 
-  if (activeSheet === 'vspeed' && sel.type === 'voice') {
+  if (activeSheet === 'vvol' && sel.type === 'voice') {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) { activeSheet = null; renderSheet(); return; }
+    html = sheetHeader('볼륨', Math.round(vc.volume * 100) + '%') + `<div class="sheet-body">
+      <div class="row">
+        <label>볼륨</label>
+        <input type="range" id="vVolRange" min="0" max="1" step="0.01" value="${vc.volume}">
+        <span class="val-mono" id="vVolRangeVal">${Math.round(vc.volume * 100)}%</span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="seg-chip" data-act="previewVoice">${ICONS.play}미리 듣기</button>
+        <span class="val-mono" style="margin-left:auto">${esc(vc.name)}</span>
+      </div>
+      <div class="hint">0%면 무음이고, 내보내기에도 같은 볼륨이 들어가요.</div>
+    </div>`;
+  } else if (activeSheet === 'vfade' && sel.type === 'voice') {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) { activeSheet = null; renderSheet(); return; }
+    const maxFade = Math.max(0.1, Math.min(3, vc.dur));
+    const fi = voiceFadeIn(vc);
+    const fo = voiceFadeOut(vc);
+    html = sheetHeader('희미하게', `${fi.toFixed(1)}s / ${fo.toFixed(1)}s`) + `<div class="sheet-body">
+      <div class="row">
+        <label>페이드 인</label>
+        <input type="range" id="vFadeIn" min="0" max="${maxFade}" step="0.1" value="${fi}">
+        <span class="val-mono" id="vFadeInVal">${fi.toFixed(1)}s</span>
+      </div>
+      <div class="row">
+        <label>페이드 아웃</label>
+        <input type="range" id="vFadeOut" min="0" max="${maxFade}" step="0.1" value="${fo}">
+        <span class="val-mono" id="vFadeOutVal">${fo.toFixed(1)}s</span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="seg-chip" data-act="previewVoice">${ICONS.play}이 설정으로 듣기</button>
+        <button type="button" class="seg-chip ghost" data-act="vFadeClear" style="margin-left:auto">초기화</button>
+      </div>
+      <div class="hint">소리가 서서히 커졌다가 작아져요(0~3초). 미리 듣기와 내보내기에도 같은 램프가 들어가요.</div>
+    </div>`;
+  } else if (activeSheet === 'vspeed' && sel.type === 'voice') {
     const vc = voiceClips.find((v) => v.id === sel.id);
     if (!vc) { activeSheet = null; renderSheet(); return; }
     const rate = voiceRate(vc);
@@ -3485,6 +3647,33 @@ function bindSheetInputs() {
     vc.volume = +$('#vVol').value;
     $('#vVolVal').textContent = Math.round(vc.volume * 100) + '%';
   });
+  live($('#vVolRange'), () => {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) return;
+    vc.volume = clamp(+$('#vVolRange').value, 0, 1);
+    const el = $('#vVolRangeVal');
+    if (el) el.textContent = Math.round(vc.volume * 100) + '%';
+    const meta = sheetEl.querySelector('.sheet-meta');
+    if (meta) meta.textContent = Math.round(vc.volume * 100) + '%';
+  });
+  live($('#vFadeIn'), () => {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) return;
+    vc.fadeIn = clamp(+$('#vFadeIn').value || 0, 0, Math.min(3, vc.dur));
+    $('#vFadeInVal').textContent = vc.fadeIn.toFixed(1) + 's';
+    const meta = sheetEl.querySelector('.sheet-meta');
+    if (meta) meta.textContent = voiceFadeIn(vc).toFixed(1) + 's / ' + voiceFadeOut(vc).toFixed(1) + 's';
+    renderTimeline();
+  });
+  live($('#vFadeOut'), () => {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) return;
+    vc.fadeOut = clamp(+$('#vFadeOut').value || 0, 0, Math.min(3, vc.dur));
+    $('#vFadeOutVal').textContent = vc.fadeOut.toFixed(1) + 's';
+    const meta = sheetEl.querySelector('.sheet-meta');
+    if (meta) meta.textContent = voiceFadeIn(vc).toFixed(1) + 's / ' + voiceFadeOut(vc).toFixed(1) + 's';
+    renderTimeline();
+  });
   live($('#imgDur'), () => {
     const c = clips.find((x) => x.id === sel.id);
     if (!c || c.kind !== 'image') return;
@@ -3661,6 +3850,8 @@ function setVoiceSpeed(vc, val) {
   const dur = voiceDurAt(vc, next);
   vc.speed = next;
   vc.dur = dur;
+  vc.fadeIn = Math.min(vc.fadeIn || 0, Math.min(3, dur));
+  vc.fadeOut = Math.min(vc.fadeOut || 0, Math.min(3, dur));
   markGesture();
   renderTimeline();
   syncReadout();
@@ -3705,6 +3896,56 @@ function splitSelectedClip() {
   renderAll();
   seekGlobal(globalTime);
   showToast('플레이헤드에서 클립을 나눴어요');
+}
+
+/* ---------- voice operations (CapCut take row) ---------- */
+function splitSelectedVoice() {
+  const vc = voiceClips.find((v) => v.id === sel.id);
+  if (!vc) { showToast('먼저 나눌 음성을 선택해 주세요'); return; }
+  const t = globalTime;
+  if (t <= vc.start + 0.12 || t >= vc.start + vc.dur - 0.12) {
+    showToast('플레이헤드를 음성 블록 안으로 옮겨 주세요');
+    return;
+  }
+  pushHistory();
+  const rate = voiceRate(vc);
+  const cut = t - vc.start;                       /* timeline seconds into the take */
+  const second = {
+    ...vc,
+    id: newId('v'),
+    start: t,
+    offset: (vc.offset || 0) + cut * rate,        /* source seconds already used */
+    dur: vc.dur - cut,
+    fadeIn: 0                                     /* the fade belongs to the outer edges */
+  };
+  vc.dur = cut;
+  vc.fadeOut = 0;
+  const idx = voiceClips.indexOf(vc);
+  voiceClips.splice(idx + 1, 0, second);
+  sel = { type: 'voice', id: second.id };
+  activeSheet = null;
+  haptic(14);
+  renderAll();
+  drawComposition(globalTime);
+  showToast('플레이헤드에서 음성을 나눴어요');
+}
+
+function dupSelectedVoice() {
+  const idx = voiceClips.findIndex((v) => v.id === sel.id);
+  if (idx < 0) return;
+  const vc = voiceClips[idx];
+  pushHistory();
+  /* the copy starts where the original ends, and the lane layout drops it onto
+     the next row if that spot is already taken */
+  const copyName = /^(음성 녹음|내 목소리)/.test(vc.name || '') ? voiceNameSeq() : vc.name;
+  const copy = { ...vc, id: newId('v'), name: copyName, start: vc.start + vc.dur };
+  voiceClips.splice(idx + 1, 0, copy);
+  sel = { type: 'voice', id: copy.id };
+  activeSheet = null;
+  haptic(12);
+  renderAll();
+  drawComposition(globalTime);
+  showToast('음성을 복제했어요');
 }
 
 function dupSelectedClip() {
@@ -3964,7 +4205,8 @@ stageEl.addEventListener('click', (e) => {
     if (!trimState) return;
     const r = tlViewport.getBoundingClientRect();
     const rate = edgeRate(trimState.clientX, r.left, r.right);
-    if (rate) {
+    const raw = trimState.clientX - trimState.startX;
+    if (rate && Math.sign(rate) === Math.sign(raw)) {
       const before = tlViewport.scrollLeft;
       tlViewport.scrollLeft = before + rate * pxPerSec;
       const moved = tlViewport.scrollLeft - before;
@@ -4007,6 +4249,140 @@ stageEl.addEventListener('click', (e) => {
   };
   window.addEventListener('pointerup', endTrim);
   window.addEventListener('pointercancel', endTrim);
+})();
+
+/* A take on the voice track behaves like a video clip: the white end caps trim
+   the recording's start/end (offset + dur), and dragging the body slides it
+   along the timeline. Moving a take onto another one changes its lane on
+   release through the automatic lane layout. */
+(() => {
+  let state = null;
+  let raf = 0;
+  const vt = $('#voiceTrack');
+  const EDGE = 64;
+  const SLOW = 0.02;
+  const FAST = 0.10;
+
+  function edgeRate(x, left, right) {
+    if (x > right - EDGE) return SLOW + (FAST - SLOW) * Math.min(1, (x - (right - EDGE)) / EDGE);
+    if (x < left + EDGE) return -(SLOW + (FAST - SLOW) * Math.min(1, ((left + EDGE) - x) / EDGE));
+    return 0;
+  }
+
+  function apply() {
+    if (!state) return;
+    const vc = state.vc;
+    const px = (state.clientX - state.startX) + state.scrollAccum;
+    const dt = px / pxPerSec;
+    const rate = voiceRate(vc);
+    if (state.mode === 'move') {
+      let next = state.origStart + dt;
+      /* soft snap to the playhead and to 0, like CapCut's magnet */
+      if (Math.abs(next - globalTime) < 6 / pxPerSec) next = globalTime;
+      if (Math.abs(next) < 6 / pxPerSec) next = 0;
+      vc.start = clamp(next, 0, state.maxStart);
+    } else if (state.side === 'left') {
+      const lo = Math.max(-state.origStart, -state.origOffset / rate);
+      const hi = state.origDur - 0.2;
+      const d = clamp(dt, lo, Math.max(lo, hi));
+      vc.start = state.origStart + d;
+      vc.offset = state.origOffset + d * rate;
+      vc.dur = state.origDur - d;
+    } else {
+      const avail = vc.buffer ? (vc.buffer.duration - state.origOffset) / rate : state.origDur;
+      const d = clamp(dt, 0.2 - state.origDur, Math.max(0.2 - state.origDur, avail - state.origDur));
+      vc.dur = state.origDur + d;
+    }
+    vc.fadeIn = Math.min(vc.fadeIn || 0, Math.min(3, vc.dur));
+    vc.fadeOut = Math.min(vc.fadeOut || 0, Math.min(3, vc.dur));
+    markGesture();
+    renderTimeline();
+    syncReadout();
+  }
+
+  function autoScroll() {
+    raf = 0;
+    if (!state) return;
+    const r = tlViewport.getBoundingClientRect();
+    const rate = edgeRate(state.clientX, r.left, r.right);
+    /* only push the timeline the way the finger is already going: a trim
+       dragged inward while the finger happens to sit near the edge must not
+       be pulled back out by the auto-scroll */
+    const raw = state.clientX - state.startX;
+    if (rate && Math.sign(rate) === Math.sign(raw)) {
+      const before = tlViewport.scrollLeft;
+      tlViewport.scrollLeft = before + rate * pxPerSec;
+      const moved = tlViewport.scrollLeft - before;
+      if (moved) { state.scrollAccum += moved; apply(); }
+    }
+    raf = requestAnimationFrame(autoScroll);
+  }
+
+  vt.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest('.trim-handle');
+    const block = e.target.closest('.voice-block');
+    if (!handle && !block) return;
+    const id = handle ? handle.dataset.trimVoice : block.dataset.id;
+    const vc = voiceClips.find((v) => v.id === id);
+    if (!vc) return;
+    const selected = sel.type === 'voice' && sel.id === id;
+    /* an unselected take keeps the timeline's pan gesture: the first tap just
+       selects it, and the next drag moves it */
+    if (!handle && !selected) return;
+    e.stopPropagation();
+    state = {
+      mode: handle ? 'trim' : 'move',
+      side: handle ? handle.dataset.side : null,
+      vc,
+      startX: e.clientX, clientX: e.clientX, scrollAccum: 0,
+      origStart: vc.start, origOffset: vc.offset || 0, origDur: vc.dur,
+      maxStart: Math.max(totalDuration(), projectDuration() - vc.dur),
+      /* a handle is a drag from the first pixel; a body tap must still count as
+         a tap (it deselects), so the body drag only starts after 4px */
+      moved: !!handle
+    };
+    if (handle) {
+      e.preventDefault();
+      beginGesture();
+      trimGesture = true;
+      haptic(8);
+      try { vt.setPointerCapture(e.pointerId); } catch {}
+      if (!raf) raf = requestAnimationFrame(autoScroll);
+    }
+    if (window.__vdbg) window.__vdbg.push({ t: 'down', mode: state.mode, side: state.side, id, x: e.clientX });
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!state) return;
+    if (!state.moved) {
+      if (Math.hypot(e.clientX - state.startX, e.clientY - state.startY) < 4) return;
+      state.moved = true;
+      beginGesture();
+      trimGesture = true;
+      haptic(8);
+      try { vt.setPointerCapture(e.pointerId); } catch {}
+      if (!raf) raf = requestAnimationFrame(autoScroll);
+    }
+    state.clientX = e.clientX;
+    apply();
+    if (window.__vdbg) window.__vdbg.push({ t: 'move', dt: +(e.clientX - state.startX).toFixed(1), dur: +state.vc.dur.toFixed(2), start: +state.vc.start.toFixed(2) });
+    e.preventDefault();
+  }, { passive: false });
+  const end = () => {
+    if (!state) return;
+    const dragged = state.moved;
+    state = null;
+    if (!dragged) return;      /* a plain tap: let the click select/deselect */
+    trimGesture = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    suppressTimelineClickUntil = performance.now() + 350;
+    commitGesture();
+    renderTimeline();
+    renderSheet();
+    syncReadout();
+    seekGlobal(clamp(globalTime, 0, projectDuration()));
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
 })();
 
 /* A horizontal pan of the timeline must never also count as a clip tap.
@@ -4102,6 +4478,10 @@ dockEl.addEventListener('click', (e) => {
   else if (act === 'addText') addSubtitle();
   else if (act === 'audioMenu' || act === 'audio') toggleSheet('audio');
   else if (act === 'split') splitSelectedClip();
+  else if (act === 'splitVoice') splitSelectedVoice();
+  else if (act === 'dupVoice') dupSelectedVoice();
+  else if (act === 'vvol') toggleSheet('vvol');
+  else if (act === 'vfade') toggleSheet('vfade');
   else if (act === 'speed') toggleSheet('speed');
   else if (act === 'vspeed') toggleSheet('vspeed');
   else if (act === 'vol') toggleSheet('vol');
@@ -4206,6 +4586,15 @@ sheetEl.addEventListener('click', (e) => {
     else previewClipSound(c);
   } else if (act === 'setVoiceEffect') {
     applyVoiceEffect(el.dataset.val);
+  } else if (act === 'vFadeClear') {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) return;
+    pushHistory();
+    vc.fadeIn = 0;
+    vc.fadeOut = 0;
+    renderSheet();
+    renderTimeline();
+    showToast('페이드를 지웠어요');
   } else if (act === 'delVoice') {
     delSelectedVoice();
   }
@@ -4288,9 +4677,14 @@ const rec = {
   finalizing: false
 };
 
+/* recordings are numbered like CapCut's takes: 음성 녹음 1, 음성 녹음 2 … */
 function voiceNameSeq() {
-  const n = voiceClips.filter((v) => /^내 목소리/.test(v.name)).length + 1;
-  return '내 목소리 ' + n;
+  let max = 0;
+  for (const v of voiceClips) {
+    const m = /(?:음성 녹음|내 목소리)\s*(\d+)/.exec(v.name || '');
+    if (m) max = Math.max(max, +m[1]);
+  }
+  return '음성 녹음 ' + (max + 1);
 }
 
 function recBusy() {
@@ -5108,7 +5502,8 @@ async function renderMixedAudio() {
     if (dur <= 0.02) continue;
     try {
       playBufferWithEffect(off, off.destination, vc.buffer, vc.voiceEffect, {
-        when: Math.max(0, vc.start), offset, dur, gain: vc.volume, speed: rate
+        when: Math.max(0, vc.start), offset, dur, gain: vc.volume, speed: rate,
+        fadeIn: voiceFadeIn(vc), fadeOut: voiceFadeOut(vc)
       });
       used = true;
     } catch (e) { console.warn('voice mix failed', e); }
@@ -5349,7 +5744,8 @@ function scheduleFallbackVoice(from) {
     if (dur <= 0.02) return;
     try {
       const res = playBufferWithEffect(g.ac, g.dest, vc.buffer, vc.voiceEffect, {
-        when, offset: vc.offset + srcSkip, dur, gain: vc.volume, speed: rate
+        when, offset: vc.offset + srcSkip, dur, gain: vc.volume, speed: rate,
+        fadeIn: Math.max(0, voiceFadeIn(vc) - skip), fadeOut: voiceFadeOut(vc)
       });
       if (res) g.nodes.push(res.src, res.chain);
     } catch {}
@@ -5629,6 +6025,9 @@ document.addEventListener('contextmenu', (e) => {
 window.__cut = {
   get clips() { return clips; },
   get voiceClips() { return voiceClips; },
+  get voiceLayout() {
+    return voiceClips.map((v) => ({ id: v.id, name: v.name, start: v.start, dur: v.dur, lane: v.lane | 0 }));
+  },
   get subtitles() { return subtitles; },
   get total() { return totalDuration(); },
   get project() { return projectDuration(); },
@@ -5669,7 +6068,14 @@ window.__cut = {
   seek(t) { return seekGlobal(t); },
   cancelCountdown,
   confirmRecording,
-  retakeRecording
+  retakeRecording,
+  splitSelectedVoice,
+  dupSelectedVoice,
+  relayoutVoiceLanes,
+  voiceLaneCount,
+  voiceNameSeq,
+  voiceFadeIn,
+  voiceFadeOut
 };
 
 /* ---------- boot ---------- */
