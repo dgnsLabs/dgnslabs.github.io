@@ -3011,6 +3011,7 @@ function delSelectedVoice() {
 let exporting = false;
 let exportCancelFlag = false;
 let exportUnsupported = false;
+let exportAudioDropped = false;
 let lastExportUrl = null;
 let audioSkipped = false;
 
@@ -3102,6 +3103,7 @@ async function startExport() {
   exporting = true;
   exportCancelFlag = false;
   exportUnsupported = false;
+  exportAudioDropped = false;
   audioSkipped = false;
   updateChrome();
   const prevTime = globalTime;
@@ -3158,7 +3160,9 @@ async function startExport() {
     const fname = `cutstudio_${stamp.toISOString().slice(0, 10)}_${String(stamp.getHours()).padStart(2, '0')}${String(stamp.getMinutes()).padStart(2, '0')}.${ext}`;
     $('#exportTitle').textContent = '완성됐어요';
     const sizeTxt = blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(blob.size / 1024)) + 'KB';
-    $('#exportDesc').textContent = `${ext.toUpperCase()} · ${sizeTxt} · 아래 버튼으로 저장하세요.` + (audioSkipped ? ' (영상이 길어 오디오는 제외됐어요)' : '');
+    $('#exportDesc').textContent = `${ext.toUpperCase()} · ${sizeTxt} · 아래 버튼으로 저장하세요.`
+      + (audioSkipped ? ' (영상이 길어 오디오는 제외됐어요)' : '')
+      + (exportAudioDropped ? ' (이 기기에서는 소리를 담지 못해 무음으로 저장됐어요)' : '');
     setExportProgress(100);
     $('#exportActions').innerHTML = `
       <button type="button" class="pill-btn" id="exportClose">닫기</button>
@@ -3217,12 +3221,17 @@ async function exportWithMediabunny() {
   let audioBuf = null;
   try { audioBuf = await renderMixedAudio(); } catch (e) { console.warn('audio mix failed', e); }
   let audioSource = null;
+  exportAudioDropped = false;
   if (audioBuf && AudioBufferSource && getFirstEncodableAudioCodec) {
     try {
-      let cands = ['aac', 'opus'];
+      /* iPhone's Photos app plays AAC in MP4, not Opus: require aac there */
+      let cands = isIOS ? ['aac'] : ['aac', 'opus'];
       try {
         const sup = fmt.getSupportedAudioCodecs ? fmt.getSupportedAudioCodecs() : null;
-        if (sup && sup.length) cands = cands.filter((c) => sup.includes(c));
+        if (sup && sup.length) {
+          const filtered = cands.filter((c) => sup.includes(c));
+          if (filtered.length) cands = filtered;
+        }
       } catch {}
       const codec = await getFirstEncodableAudioCodec(cands, {
         numberOfChannels: audioBuf.numberOfChannels || 2,
@@ -3232,8 +3241,16 @@ async function exportWithMediabunny() {
       if (codec) {
         audioSource = new AudioBufferSource({ codec, bitrate: 160000 });
         output.addAudioTrack(audioSource);
+      } else {
+        exportAudioDropped = true;
       }
-    } catch (e) { console.warn('audio track failed', e); audioSource = null; }
+    } catch (e) {
+      console.warn('audio track failed', e);
+      audioSource = null;
+      exportAudioDropped = true;
+    }
+  } else if (audioBuf) {
+    exportAudioDropped = true;
   }
 
   await output.start();
