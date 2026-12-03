@@ -29,16 +29,45 @@
     font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     height: 100%; overflow: hidden;
     user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none;
     overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
   }
+  input, textarea, select {
+    user-select: text; -webkit-user-select: text;
+    font-size: 16px; /* iOS: prevents focus zoom */
+  }
+  button, .seg-chip, .dock-btn, .pill-btn, .export-pill { touch-action: manipulation; }
 
   .app {
     display: flex; flex-direction: column;
-    height: 100dvh; width: 100%;
+    /* iOS Safari: dvh unsupported before 15.4, -webkit-fill-available covers it */
+    height: 100vh;
+    height: -webkit-fill-available;
+    height: 100dvh;
+    width: 100%;
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
     gap: 8px;
     background: radial-gradient(120% 60% at 50% 0%, #12151f 0%, #090a0d 55%);
   }
+  @supports (height: 100dvh) {
+    .app { height: 100dvh; }
+  }
+
+  /* File inputs: never display:none (iOS Safari will not open the picker) */
+  .file-hidden {
+    position: fixed; left: -9999px; top: 0;
+    width: 1px; height: 1px; opacity: 0.001;
+    border: 0; padding: 0; overflow: hidden;
+  }
+
+  /* Off-screen video decoding pool: iOS Safari only decodes attached <video> */
+  #mediaPool {
+    position: fixed; left: -9999px; top: 0;
+    width: 2px; height: 2px; overflow: hidden;
+    opacity: 0.01; pointer-events: none; z-index: -1;
+  }
+  #mediaPool video { width: 2px; height: 2px; display: block; }
 
   /* ---- Island chrome ---- */
   .island {
@@ -387,7 +416,7 @@
     display: inline-flex; align-items: center; justify-content: center;
   }
   .sheet-close svg { width: 13px; height: 13px; }
-  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
   .row { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
   .row:last-child { margin-bottom: 0; }
   .row label { font-size: 11.5px; color: var(--sub); min-width: 46px; flex: none; }
@@ -407,6 +436,9 @@
   .dot i { width: 18px; height: 18px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.25); display: block; }
   .dot.active i { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.18); }
   .row .sep { color: var(--muted); flex: none; font-size: 11px; }
+  .row.eff-row { align-items: flex-start; margin-top: 9px; }
+  .row.eff-row > label { margin-top: 9px; }
+  .row.eff-row .chip-group { flex: 1; min-width: 0; }
   .val-mono {
     font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--accent);
     min-width: 38px; text-align: right; flex: none;
@@ -612,9 +644,10 @@
   <nav class="island dock-island" id="dockBar"></nav>
 </div>
 
-<input type="file" id="videoInput" accept="video/*,image/*" multiple style="display:none">
-<input type="file" id="audioInput" accept="audio/*" style="display:none">
-<input type="file" id="voiceInput" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg" multiple style="display:none">
+<div id="mediaPool" aria-hidden="true"></div>
+<input type="file" id="videoInput" class="file-hidden" accept="video/*,image/*" multiple>
+<input type="file" id="audioInput" class="file-hidden" accept="audio/*">
+<input type="file" id="voiceInput" class="file-hidden" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg" multiple>
 <div class="toast" id="toast"></div>
 
 <div class="modal-bg" id="exportModal">
@@ -634,13 +667,18 @@
    컷스튜디오 · 모바일 영상 편집기
    영상/사진 클립 · 자막 · 필터 · BGM · 목소리 더빙 · 전환 · Undo
    ============================================================ */
+/* Mediabunny is loaded without top-level await: older iOS Safari (and any
+   browser that cannot parse top-level await) would otherwise fail the whole
+   module script, so not even "add clip" would work. */
 let mbMod = null;
-try {
-  mbMod = await import('./mediabunny.js');
-} catch (e) {
+let mbStatus = 'loading'; // loading | ready | failed
+const mbReady = import('./mediabunny.js').then((m) => {
+  mbMod = m;
+  mbStatus = 'ready';
+}).catch((e) => {
   console.warn('Mediabunny load fallback:', e);
-}
-const hasWebCodecs = typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && !!mbMod;
+  mbStatus = 'failed';
+}).then(() => updateEngineTag());
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -649,9 +687,112 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const newId = (p) => p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
 const AC = () => window.AudioContext || window.webkitAudioContext;
 const OAC = () => window.OfflineAudioContext || window.webkitOfflineAudioContext;
+const isIOS = (() => {
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+})();
 const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
+const mediaPool = document.getElementById('mediaPool');
 
-document.getElementById('engineTag').textContent = hasWebCodecs ? 'MP4 · WebCodecs' : '호환 모드';
+function hasWebCodecsNow() {
+  return mbStatus === 'ready' && !!mbMod &&
+    typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
+}
+function updateEngineTag() {
+  const el = document.getElementById('engineTag');
+  if (!el) return;
+  el.textContent = hasWebCodecsNow() ? 'MP4 · WebCodecs' : '호환 모드';
+}
+updateEngineTag();
+
+/* iOS Safari 16.4 이전에는 CanvasRenderingContext2D.roundRect가 없다 */
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    const rr = Math.min(typeof r === 'number' ? r : (Array.isArray(r) ? r[0] : 0) || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+    this.beginPath();
+    this.moveTo(x + rr, y);
+    this.lineTo(x + w - rr, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + rr);
+    this.lineTo(x + w, y + h - rr);
+    this.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    this.lineTo(x + rr, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - rr);
+    this.lineTo(x, y + rr);
+    this.quadraticCurveTo(x, y, x + rr, y);
+    this.closePath();
+    return this;
+  };
+}
+
+/* Off-screen <video> pool. iOS Safari refuses to load metadata / decode frames
+   for a detached <video>, so every clip video lives here instead of in memory
+   only. Removed when the clip is deleted. */
+function createVideoEl(url) {
+  const v = document.createElement('video');
+  v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', '');
+  v.setAttribute('muted', '');
+  v.setAttribute('preload', 'auto');
+  v.playsInline = true;
+  v.muted = true;
+  v.preload = 'auto';
+  v.disableRemotePlayback = true;
+  v.loop = false;
+  try { v.setAttribute('x-webkit-airplay', 'deny'); } catch {}
+  v.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px;opacity:0.01;';
+  v.src = url;
+  mediaPool.appendChild(v);
+  try { v.load(); } catch {}
+  return v;
+}
+function releaseVideoEl(v) {
+  if (!v) return;
+  try { v.pause(); } catch {}
+  try { v.removeAttribute('src'); v.load(); } catch {}
+  try { if (v.parentNode) v.parentNode.removeChild(v); } catch {}
+}
+function detachClipMedia(c) {
+  if (!c || !c.video) return;
+  try { c.video.pause(); } catch {}
+  try { if (c.video.parentNode) c.video.parentNode.removeChild(c.video); } catch {}
+}
+function attachClipMedia(c) {
+  if (!c || !c.video) return;
+  try { if (!c.video.parentNode) mediaPool.appendChild(c.video); } catch {}
+}
+
+/* AudioContext must be created/resumed inside a user gesture on iOS. */
+let audioUnlocked = false;
+function unlockAudio() {
+  try {
+    if (!previewAC) previewAC = new AC();
+    if (previewAC && previewAC.state === 'suspended') previewAC.resume().catch(() => {});
+    audioUnlocked = previewAC && previewAC.state === 'running';
+  } catch {}
+}
+document.addEventListener('pointerdown', unlockAudio, { passive: true, capture: true });
+document.addEventListener('touchstart', unlockAudio, { passive: true, capture: true });
+document.addEventListener('click', unlockAudio, { capture: true });
+
+/* One shared context for decoding. iOS Safari limits the number of
+   AudioContexts a page may create, and historically needs a fresh copy of
+   the ArrayBuffer for decodeAudioData. */
+let decodeAC = null;
+function getDecodeAC() {
+  const ACx = AC();
+  if (!ACx) return null;
+  try {
+    if (!decodeAC) decodeAC = new ACx();
+    if (decodeAC.state === 'suspended') decodeAC.resume().catch(() => {});
+    return decodeAC;
+  } catch { return null; }
+}
+async function decodeAudioDataSafe(arrayBuffer) {
+  const ac = getDecodeAC();
+  if (!ac) throw new Error('no AudioContext');
+  const copy = arrayBuffer.slice(0);
+  return await ac.decodeAudioData(copy);
+}
 
 /* ---------- icons (duotone, single style) ---------- */
 const ICONS = {
@@ -812,6 +953,7 @@ function commitGesture() {
 }
 function restoreSnap(s) {
   clips = s.clips.map((c) => ({ ...c, transition: c.transition ? { ...c.transition } : { type: 'none', dur: 0.5 } }));
+  clips.forEach((c) => attachClipMedia(c));
   voiceClips = s.voiceClips.map((v) => ({ ...v }));
   subtitles = s.subtitles.map((x) => ({ ...x }));
   Object.assign(filterState, s.filterState);
@@ -1082,6 +1224,7 @@ function scrollToTime() {
   programmaticScroll = true;
   tlViewport.scrollLeft = clamp(globalTime * pxPerSec, 0, tlViewport.scrollWidth);
   requestAnimationFrame(() => { programmaticScroll = false; });
+  setTimeout(() => { programmaticScroll = false; }, 120);
 }
 
 function syncReadout() {
@@ -1115,21 +1258,236 @@ tlViewport.addEventListener('scroll', () => {
   });
 }, { passive: true });
 
+/* ---------- voice effects (음성변조) ---------- */
+/* One table drives the preset chips, the live preview graph and the
+   OfflineAudioContext used for export, so both render identically. */
+const VOICE_EFFECTS = [
+  { id: 'none', name: '기본', pitch: 1 },
+  { id: 'chipmunk', name: '다람쥐', pitch: 1.42 },
+  { id: 'deep', name: '저음', pitch: 0.76 },
+  { id: 'robot', name: '로봇', pitch: 1 },
+  { id: 'radio', name: '무전기', pitch: 1 },
+  { id: 'cave', name: '동굴', pitch: 1 }
+];
+function normEffect(id) {
+  return VOICE_EFFECTS.some((e) => e.id === id) ? id : 'none';
+}
+function voiceEffectDef(id) {
+  return VOICE_EFFECTS.find((e) => e.id === normEffect(id)) || VOICE_EFFECTS[0];
+}
+function voiceEffectPitch(id) { return voiceEffectDef(id).pitch || 1; }
+function voiceEffectName(id) { return voiceEffectDef(id).name; }
+function effectChips(active) {
+  const a = normEffect(active);
+  return VOICE_EFFECTS.map((e) =>
+    `<button type="button" class="seg-chip ${a === e.id ? 'active' : ''}" data-act="setVoiceEffect" data-val="${e.id}">${e.name}</button>`).join('');
+}
+
+function makeAudioBuffer(ch, len, sr) {
+  try {
+    if (typeof AudioBuffer !== 'undefined') {
+      return new AudioBuffer({ numberOfChannels: ch, length: len, sampleRate: sr });
+    }
+  } catch {}
+  const OACx = OAC();
+  if (!OACx) throw new Error('no offline audio context');
+  return new OACx(1, 1, sr).createBuffer(ch, len, sr);
+}
+
+/* Granular (overlap-add) pitch shift that keeps the buffer length, so the clip
+   stays in sync with the video while only the timbre/pitch changes. */
+function pitchShiftBuffer(buffer, ratio) {
+  ratio = clamp(ratio, 0.5, 2);
+  if (Math.abs(ratio - 1) < 0.02) return buffer;
+  const sr = buffer.sampleRate;
+  const ch = buffer.numberOfChannels;
+  const n = buffer.length;
+  const out = makeAudioBuffer(ch, n, sr);
+  const grain = Math.max(512, Math.round(sr * 0.06));
+  const hop = Math.max(128, Math.floor(grain / 4));
+  const win = new Float32Array(grain);
+  for (let i = 0; i < grain; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / Math.max(1, grain - 1));
+  for (let c = 0; c < ch; c++) {
+    const src = buffer.getChannelData(c);
+    const dst = out.getChannelData(c);
+    const norm = new Float32Array(n);
+    let read = 0;
+    for (let outPos = 0; outPos < n; outPos += hop) {
+      const base = Math.floor(read);
+      for (let j = 0; j < grain; j++) {
+        const o = outPos + j;
+        if (o >= n) break;
+        /* resample inside the grain (this is what changes the pitch); the
+           grain anchor only advances by hop so the clip keeps its length */
+        const si = base + Math.floor(j * ratio);
+        const v = si < n ? src[si] : 0;
+        const w = win[j];
+        dst[o] += v * w;
+        norm[o] += w;
+      }
+      read += hop;
+    }
+    for (let i = 0; i < n; i++) dst[i] = norm[i] > 1e-3 ? dst[i] / norm[i] : dst[i];
+  }
+  return out;
+}
+
+const pitchCache = new WeakMap();
+function pitchedBuffer(buffer, pitch) {
+  if (!buffer || Math.abs(pitch - 1) < 0.02) return buffer;
+  let per = pitchCache.get(buffer);
+  if (!per) { per = new Map(); pitchCache.set(buffer, per); }
+  const key = pitch.toFixed(3);
+  if (!per.has(key)) {
+    try { per.set(key, pitchShiftBuffer(buffer, pitch)); } catch (e) { console.warn('pitch shift failed', e); return buffer; }
+    /* keep at most two presets per source so long clips stay out of iOS memory limits */
+    while (per.size > 2) per.delete(per.keys().next().value);
+  }
+  return per.get(key);
+}
+function effectedBuffer(buffer, effectId) {
+  if (!buffer) return buffer;
+  return pitchedBuffer(buffer, voiceEffectPitch(effectId));
+}
+
+function makeShaperCurve(kind) {
+  const n = 1024;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * (kind === 'robot' ? 4.2 : 2.6));
+  }
+  return curve;
+}
+
+/* Builds the tone-shaping graph in any BaseAudioContext (live or offline).
+   Pitch is handled on the buffer, filters/modulation here. */
+function buildVoiceChain(ctx, effectId, startAt, dur) {
+  const id = normEffect(effectId);
+  const input = ctx.createGain();
+  const output = ctx.createGain();
+  input.gain.value = 1;
+  output.gain.value = 1;
+  const stoppables = [];
+  const nodes = [input, output];
+  const t0 = Math.max(0, startAt || 0);
+  const stopAt = dur ? t0 + dur + 0.25 : 0;
+
+  if (id === 'chipmunk') {
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 300; hp.Q.value = 0.7;
+    const sh = ctx.createBiquadFilter();
+    sh.type = 'highshelf'; sh.frequency.value = 3000; sh.gain.value = 5;
+    const g = ctx.createGain(); g.gain.value = 1.05;
+    input.connect(hp); hp.connect(sh); sh.connect(g); g.connect(output);
+    nodes.push(hp, sh, g);
+  } else if (id === 'deep') {
+    const ls = ctx.createBiquadFilter();
+    ls.type = 'lowshelf'; ls.frequency.value = 260; ls.gain.value = 6;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3000; lp.Q.value = 0.6;
+    const g = ctx.createGain(); g.gain.value = 1.1;
+    input.connect(ls); ls.connect(lp); lp.connect(g); g.connect(output);
+    nodes.push(ls, lp, g);
+  } else if (id === 'robot') {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = makeShaperCurve('robot'); shaper.oversample = '2x';
+    const ring = ctx.createGain(); ring.gain.value = 0.55;
+    const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = 38;
+    const depth = ctx.createGain(); depth.gain.value = 0.45;
+    osc.connect(depth); depth.connect(ring.gain);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180;
+    input.connect(shaper); shaper.connect(ring); ring.connect(hp); hp.connect(output);
+    nodes.push(shaper, ring, depth, hp, osc);
+    try { osc.start(t0); if (stopAt) osc.stop(stopAt); stoppables.push(osc); } catch {}
+  } else if (id === 'radio') {
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380; hp.Q.value = 0.9;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2900; lp.Q.value = 0.9;
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = makeShaperCurve('radio'); shaper.oversample = '2x';
+    const g = ctx.createGain(); g.gain.value = 1.5;
+    input.connect(hp); hp.connect(lp); lp.connect(shaper); shaper.connect(g); g.connect(output);
+    nodes.push(hp, lp, shaper, g);
+  } else if (id === 'cave') {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+    const dry = ctx.createGain(); dry.gain.value = 0.72;
+    const wet = ctx.createGain(); wet.gain.value = 0.6;
+    const delay = ctx.createDelay(1.2); delay.delayTime.value = 0.22;
+    const fb = ctx.createGain(); fb.gain.value = 0.42;
+    const damp = ctx.createBiquadFilter(); damp.type = 'lowpass'; damp.frequency.value = 1800;
+    input.connect(lp);
+    lp.connect(dry); dry.connect(output);
+    lp.connect(delay); delay.connect(wet); wet.connect(output);
+    delay.connect(damp); damp.connect(fb); fb.connect(delay);
+    nodes.push(lp, dry, wet, delay, fb, damp);
+  } else {
+    input.connect(output);
+  }
+  return {
+    input, output, nodes, stoppables,
+    dispose() {
+      nodes.forEach((n) => { try { n.disconnect(); } catch {} });
+      stoppables.forEach((n) => { try { n.stop(); } catch {} });
+    }
+  };
+}
+
+/* Plays one buffer through the selected effect graph. */
+function playBufferWithEffect(ctx, dest, buffer, effectId, opts) {
+  const o = opts || {};
+  if (!buffer) return null;
+  const buf = effectedBuffer(buffer, effectId);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  if (o.speed && o.speed !== 1) src.playbackRate.value = o.speed;
+  const gain = ctx.createGain();
+  gain.gain.value = clamp(o.gain === undefined ? 1 : o.gain, 0, 1);
+  const chain = buildVoiceChain(ctx, effectId, o.when || 0, o.dur || 0);
+  src.connect(gain);
+  gain.connect(chain.input);
+  chain.output.connect(dest);
+  const offset = clamp(o.offset || 0, 0, Math.max(0, buf.duration - 0.02));
+  const dur = Math.min(o.dur || buf.duration - offset, Math.max(0.02, buf.duration - offset));
+  src.start(o.when || 0, offset, dur);
+  return { src, chain };
+}
+
 /* ---------- voice preview ---------- */
-let previewAC = null;
+var previewAC = null;
 let voiceNodes = [];
 function stopVoicePreview() {
-  voiceNodes.forEach((n) => { try { n.stop(); } catch {} });
+  voiceNodes.forEach((n) => {
+    try { n.stop(); } catch {}
+    try { n.dispose && n.dispose(); } catch {}
+    try { n.disconnect && n.disconnect(); } catch {}
+  });
   voiceNodes = [];
 }
-function startVoicePreview(from) {
-  if (!voiceClips.length) return;
+function ensurePreviewAC() {
   const ACx = AC();
-  if (!ACx) return;
+  if (!ACx) return null;
   try {
     if (!previewAC) previewAC = new ACx();
     if (previewAC.state === 'suspended') previewAC.resume().catch(() => {});
-    const base = previewAC.currentTime + 0.05;
+    return previewAC;
+  } catch { return null; }
+}
+
+function clipTimelineStart(c) {
+  let acc = 0;
+  for (const x of clips) {
+    if (x.id === c.id) return acc;
+    acc += clipLen(x);
+  }
+  return 0;
+}
+
+function startVoicePreview(from) {
+  const ac = ensurePreviewAC();
+  if (!ac) return;
+  if (!voiceClips.length && !clips.some((c) => normEffect(c.voiceEffect) !== 'none' && c.audioBuf)) return;
+  try {
+    const base = ac.currentTime + 0.05;
     voiceClips.forEach((vc) => {
       if (!vc.buffer) return;
       const rel = vc.start - from;
@@ -1137,32 +1495,56 @@ function startVoicePreview(from) {
       const when = base + Math.max(0, rel);
       const dur = Math.min(vc.dur, vc.buffer.duration - vc.offset) - offset;
       if (dur <= 0.02) return;
-      const src = previewAC.createBufferSource();
-      src.buffer = vc.buffer;
-      const g = previewAC.createGain();
-      g.gain.value = clamp(vc.volume, 0, 1);
-      src.connect(g).connect(previewAC.destination);
-      try { src.start(when, vc.offset + offset, dur); voiceNodes.push(src); } catch {}
+      const res = playBufferWithEffect(ac, ac.destination, vc.buffer, vc.voiceEffect, {
+        when, offset: vc.offset + offset, dur, gain: vc.volume
+      });
+      if (res) voiceNodes.push(res.src, res.chain);
     });
-  } catch {}
+    clips.forEach((c) => {
+      if (c.kind !== 'video' || normEffect(c.voiceEffect) === 'none' || !c.audioBuf) return;
+      const start = clipTimelineStart(c);
+      const rel = start - from;
+      const skip = rel < 0 ? -rel : 0;
+      const when = base + Math.max(0, rel);
+      const span = (c.trimEnd - c.trimStart) / (c.speed || 1);
+      const dur = span - skip;
+      if (dur <= 0.02) return;
+      const res = playBufferWithEffect(ac, ac.destination, c.audioBuf, c.voiceEffect, {
+        when, offset: c.trimStart + skip * (c.speed || 1), dur, gain: c.volume, speed: c.speed
+      });
+      if (res) voiceNodes.push(res.src, res.chain);
+    });
+  } catch (e) { console.warn('voice preview failed', e); }
 }
+
 function previewVoiceClip(vc) {
   if (!vc || !vc.buffer) return;
-  const ACx = AC();
-  if (!ACx) { showToast('이 화면에서는 소리를 미리 들을 수 없어요'); return; }
+  const ac = ensurePreviewAC();
+  if (!ac) { showToast('이 화면에서는 소리를 미리 들을 수 없어요'); return; }
   stopVoicePreview();
   try {
-    if (!previewAC) previewAC = new ACx();
-    if (previewAC.state === 'suspended') previewAC.resume().catch(() => {});
-    const src = previewAC.createBufferSource();
-    src.buffer = vc.buffer;
-    const g = previewAC.createGain();
-    g.gain.value = clamp(vc.volume, 0, 1);
-    src.connect(g).connect(previewAC.destination);
-    src.start(0, vc.offset, Math.min(vc.dur, vc.buffer.duration - vc.offset));
-    voiceNodes.push(src);
-  } catch {}
+    const dur = Math.min(vc.dur, vc.buffer.duration - vc.offset);
+    const res = playBufferWithEffect(ac, ac.destination, vc.buffer, vc.voiceEffect, {
+      offset: vc.offset, dur, gain: vc.volume
+    });
+    if (res) voiceNodes.push(res.src, res.chain);
+  } catch (e) { console.warn('preview failed', e); }
 }
+
+function previewClipSound(c) {
+  if (!c || c.kind !== 'video' || !c.audioBuf) { showToast('이 클립의 소리를 아직 읽지 못했어요'); return; }
+  const ac = ensurePreviewAC();
+  if (!ac) { showToast('이 화면에서는 소리를 미리 들을 수 없어요'); return; }
+  stopVoicePreview();
+  try {
+    const span = Math.min(6, (c.trimEnd - c.trimStart) / (c.speed || 1));
+    const res = playBufferWithEffect(ac, ac.destination, c.audioBuf, c.voiceEffect, {
+      offset: c.trimStart, dur: span, gain: c.volume, speed: c.speed
+    });
+    if (res) voiceNodes.push(res.src, res.chain);
+  } catch (e) { console.warn('clip preview failed', e); }
+}
+
 
 /* ---------- playback ---------- */
 function pauseAllMedia() {
@@ -1193,21 +1575,48 @@ function applyPlayState(t) {
     const c = n.clip;
     if (c.kind !== 'video' || !c.video) return;
     const v = c.video;
+    /* a clip whose audio is voice-changed plays its processed buffer through
+       Web Audio, so mute the element (iOS ignores volume) to avoid hearing it twice */
+    const effectAudio = normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf;
     if (!playingClipIds.has(c.id)) {
       playingClipIds.add(c.id);
       try {
         v.currentTime = n.localTime;
         v.playbackRate = c.speed;
+        v.muted = effectAudio;
         v.volume = clamp(c.volume, 0, 1);
         v.play().catch(() => {});
       } catch {}
     } else if (v.paused) {
       try {
         v.playbackRate = c.speed;
+        v.muted = effectAudio;
         v.volume = clamp(c.volume, 0, 1);
         v.play().catch(() => {});
       } catch {}
     }
+  });
+}
+
+/* iOS will only let a video element play unmuted after it has already played
+   inside a user gesture. Prime every clip while the play tap is still live. */
+function primeVideosForPlayback() {
+  clips.forEach((c) => {
+    const v = c.video;
+    if (!v || v._cutPrimed) return;
+    v._cutPrimed = true;
+    try {
+      v.muted = true;
+      v.volume = 0;
+      const p = v.play();
+      const restore = () => {
+        try { v.pause(); } catch {}
+        v.muted = normEffect(c.voiceEffect) !== 'none' && !!c.audioBuf;
+        v.volume = clamp(c.volume, 0, 1);
+      };
+      if (p && typeof p.then === 'function') p.then(restore).catch(restore);
+      else restore();
+    } catch {}
   });
 }
 
@@ -1217,6 +1626,8 @@ function togglePlay() {
     isPlaying = false;
     cancelAnimationFrame(rafId);
     pauseAllMedia();
+    /* let a timeline drag right after pausing seek to the finger position */
+    programmaticScroll = false;
     setPlayIcon(true);
     return;
   }
@@ -1225,6 +1636,7 @@ function togglePlay() {
   setPlayIcon(false);
   lastTick = performance.now();
   playingClipIds.clear();
+  primeVideosForPlayback();
   if (bgm.audio) {
     bgm.audio.volume = bgm.volume;
     bgm.audio.currentTime = globalTime % (bgm.audio.duration || 60);
@@ -1274,6 +1686,7 @@ async function extractThumbs(v, dur) {
     try {
       v.currentTime = t;
       await waitEvent(v, 'seeked', 400);
+      if (!v.videoWidth) continue;
       tctx.drawImage(v, 0, 0, 44, 72);
       thumbs.push(tc.toDataURL('image/jpeg', 0.55));
     } catch {}
@@ -1285,29 +1698,63 @@ async function extractThumbs(v, dur) {
 function baseClip(fields) {
   return Object.assign({
     fit: 'fit', rot: 0, mirror: false, fadeIn: 0, fadeOut: 0,
-    transition: { type: 'none', dur: 0.5 }, audioBuf: undefined
+    transition: { type: 'none', dur: 0.5 }, voiceEffect: 'none', audioBuf: undefined
   }, fields);
+}
+
+/* Poll the element rather than trusting one event: iOS Safari sometimes never
+   fires loadedmetadata/canplay for files it is still preparing. */
+function waitVideoReady(v, ms) {
+  return new Promise((res) => {
+    let settled = false;
+    const t0 = performance.now();
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(iv);
+      res(ok);
+    };
+    const iv = setInterval(() => {
+      if (settled) return;
+      if (v.error) { finish(false); return; }
+      if (v.readyState >= 1 && v.videoWidth > 0) {
+        if (isFinite(v.duration) && v.duration > 0) { finish(true); return; }
+        /* fragmented mp4 can report Infinity until it is seeked once */
+        if (v.duration === Infinity) { try { v.currentTime = 1e6; } catch {} }
+      }
+      if (performance.now() - t0 > ms) finish(false);
+    }, 80);
+    v.addEventListener('loadedmetadata', () => {
+      if (v.videoWidth && isFinite(v.duration) && v.duration > 0) finish(true);
+    }, { once: true });
+    v.addEventListener('error', () => finish(false), { once: true });
+  });
+}
+
+function videoLoadErrorText(file) {
+  const ext = String((file && file.name) || '').split('.').pop().toLowerCase();
+  if (ext === 'mkv' || ext === 'avi' || ext === 'wmv' || ext === 'flv') {
+    return '이 형식은 휴대폰에서 열 수 없어요 · MP4로 변환해 주세요';
+  }
+  if (isIOS) {
+    return '이 영상을 읽지 못했어요 · 사진 앱에서 “원본”으로 저장한 MP4·MOV로 다시 시도해 주세요';
+  }
+  return '이 영상을 읽지 못했어요 · 다른 파일로 시도해 주세요';
 }
 
 async function loadVideoClip(file) {
   const url = URL.createObjectURL(file);
-  const v = document.createElement('video');
-  v.src = url;
-  v.playsInline = true;
-  v.preload = 'auto';
-  let ok = true;
-  await new Promise((res) => {
-    const done = () => res();
-    v.onloadedmetadata = done;
-    v.onerror = () => { ok = false; done(); };
-    setTimeout(done, 6000);
-  });
+  const v = createVideoEl(url);
+  const ok = await waitVideoReady(v, isIOS ? 15000 : 8000);
   if (!ok || !v.videoWidth || !isFinite(v.duration) || v.duration <= 0) {
+    releaseVideoEl(v);
     try { URL.revokeObjectURL(url); } catch {}
     return null;
   }
   const dur = v.duration;
+  try { v.currentTime = 0; } catch {}
   const thumbs = await extractThumbs(v, dur);
+  v.muted = false;
   return baseClip({
     id: newId('c'), kind: 'video', name: file.name || '클립', file, url, video: v, thumbs,
     duration: dur, trimStart: 0, trimEnd: dur, speed: 1, volume: 1
@@ -1323,7 +1770,7 @@ async function loadImageClip(file) {
     img.onload = res;
     img.onerror = () => { ok = false; res(); };
     img.src = url;
-    setTimeout(res, 6000);
+    setTimeout(res, 8000);
   });
   if (!ok || !img.naturalWidth) {
     try { URL.revokeObjectURL(url); } catch {}
@@ -1338,19 +1785,24 @@ async function loadImageClip(file) {
 
 async function handleMediaFiles(fileList) {
   const files = Array.from(fileList || []).filter((f) =>
-    f.type.startsWith('video') || f.type.startsWith('image') ||
-    /\.(mp4|mov|m4v|webm|mkv|avi|jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name));
+    (f.type && (f.type.startsWith('video') || f.type.startsWith('image'))) ||
+    /\.(mp4|mov|m4v|webm|mkv|avi|jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name || ''));
   if (!files.length) { showToast('영상이나 사진 파일을 선택해 주세요'); return; }
   showToast(files.length > 1 ? `${files.length}개 불러오는 중…` : '클립 불러오는 중…');
   const loaded = [];
   let failed = 0;
+  let lastFail = null;
   for (const file of files) {
-    const isImage = file.type.startsWith('image') || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name);
+    const isImage = (file.type && file.type.startsWith('image')) || /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name || '');
     const clip = isImage ? await loadImageClip(file) : await loadVideoClip(file);
-    if (!clip) { failed++; continue; }
+    if (!clip) { failed++; lastFail = lastFail || file; continue; }
     loaded.push(clip);
   }
-  if (!loaded.length) { showToast('파일을 열 수 없어요. 다른 파일로 시도해 주세요'); return; }
+  if (!loaded.length) {
+    if (lastFail) showToast(videoLoadErrorText(lastFail));
+    else showToast('파일을 열 수 없어요. 다른 파일로 시도해 주세요');
+    return;
+  }
   pushHistory();
   loaded.forEach((c) => clips.push(c));
   sel = { type: 'clip', id: clips[clips.length - 1].id };
@@ -1408,7 +1860,7 @@ function renderTimeline() {
         </button>`;
       return `<div class="v-clip ${selected ? 'selected' : ''}" data-id="${c.id}" style="width:${w}px">
         <div class="v-strip">${imgs}</div>
-        <span class="v-badge">${c.kind === 'image' ? '사진 ' : ''}${len.toFixed(1)}s${c.speed !== 1 ? ' · ' + c.speed + 'x' : ''}</span>
+        <span class="v-badge">${c.kind === 'image' ? '사진 ' : ''}${len.toFixed(1)}s${c.speed !== 1 ? ' · ' + c.speed + 'x' : ''}${normEffect(c.voiceEffect) !== 'none' ? ' · ' + voiceEffectName(c.voiceEffect) : ''}</span>
         ${badge}
         <div class="trim-handle left" data-side="left" data-id="${c.id}"></div>
         <div class="trim-handle right" data-side="right" data-id="${c.id}"></div>
@@ -1424,7 +1876,7 @@ function renderTimeline() {
     const w = Math.max(26, Math.round(Math.min(v.dur, Math.max(0.2, realTotal - v.start)) * pxPerSec));
     const selected = sel.type === 'voice' && sel.id === v.id;
     return `<div class="voice-block ${selected ? 'selected' : ''}" data-id="${v.id}" style="left:${left}px;width:${w}px" title="${esc(v.name)}">
-      <span>${esc(v.name)}</span></div>`;
+      <span>${esc(v.name)}${normEffect(v.voiceEffect) !== 'none' ? ' · ' + esc(voiceEffectName(v.voiceEffect)) : ''}</span></div>`;
   }).join('');
 
   const st = $('#subTrack');
@@ -1587,7 +2039,14 @@ function renderSheet() {
           <input type="range" id="volRange" min="0" max="1" step="0.01" value="${c.volume}">
           <span class="val-mono" id="volVal">${Math.round(c.volume * 100)}%</span>
         </div>
-        ${c.kind === 'image' ? '<div class="hint">사진 클립은 소리가 없어요.</div>' : ''}
+        ${c.kind === 'image' ? '<div class="hint">사진 클립은 소리가 없어요.</div>' : `
+        <div class="row eff-row">
+          <label>음성변조</label>
+          <div class="chip-group">${effectChips(c.voiceEffect)}</div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="seg-chip" data-act="previewClipSound" style="flex:none">${ICONS.play}이 클립 소리 미리 듣기</button>
+        </div>`}
       </div>`;
     } else if (activeSheet === 'look') {
       const idx = clips.findIndex((x) => x.id === c.id);
@@ -1710,6 +2169,10 @@ function renderSheet() {
           <label>볼륨</label>
           <input type="range" id="vVol" min="0" max="1" step="0.01" value="${vc.volume}">
           <span class="val-mono" id="vVolVal">${Math.round(vc.volume * 100)}%</span>
+        </div>
+        <div class="row eff-row">
+          <label>음성변조</label>
+          <div class="chip-group">${effectChips(vc.voiceEffect)}</div>
         </div>
         <div class="row" style="justify-content:space-between">
           <button type="button" class="seg-chip ghost" data-act="delVoice">${ICONS.del}삭제</button>
@@ -1999,7 +2462,9 @@ function delSelectedClip() {
   const idx = clips.findIndex((x) => x.id === sel.id);
   if (idx < 0) return;
   pushHistory();
+  const removed = clips[idx];
   clips.splice(idx, 1);
+  if (removed && !clips.some((c) => c.video && c.video === removed.video)) detachClipMedia(removed);
   sel = clips[0] ? { type: 'clip', id: clips[0].id } : { type: null, id: null };
   activeSheet = null;
   if (!clips.length) {
@@ -2049,6 +2514,29 @@ function setTransition(type) {
   renderSheet();
   renderTimeline();
   drawComposition(globalTime);
+}
+
+/* ---------- voice effect operations ---------- */
+function applyVoiceEffect(id) {
+  const eff = normEffect(id);
+  let target = null;
+  if (sel.type === 'voice') target = voiceClips.find((v) => v.id === sel.id);
+  else if (sel.type === 'clip') target = clips.find((c) => c.id === sel.id);
+  if (!target || target.kind === 'image') return;
+  if (normEffect(target.voiceEffect) !== eff) {
+    pushHistory();
+    target.voiceEffect = eff;
+  }
+  $$('#sheet [data-act="setVoiceEffect"]').forEach((b) => b.classList.toggle('active', b.dataset.val === eff));
+  renderTimeline();
+  if (sel.type === 'voice') {
+    previewVoiceClip(target);
+  } else if (!target.audioBuf) {
+    ensureClipEffectReady(target).then(() => previewClipSound(target));
+  } else {
+    previewClipSound(target);
+  }
+  showToast(eff === 'none' ? '원래 목소리로 돌렸어요' : '음성변조 · ' + voiceEffectName(eff));
 }
 
 /* ---------- subtitle operations ---------- */
@@ -2301,6 +2789,13 @@ sheetEl.addEventListener('click', (e) => {
   } else if (act === 'previewVoice') {
     const vc = voiceClips.find((v) => v.id === sel.id);
     previewVoiceClip(vc);
+  } else if (act === 'previewClipSound') {
+    const c = clips.find((x) => x.id === sel.id);
+    if (!c) return;
+    if (!c.audioBuf) ensureClipEffectReady(c).then(() => previewClipSound(c));
+    else previewClipSound(c);
+  } else if (act === 'setVoiceEffect') {
+    applyVoiceEffect(el.dataset.val);
   } else if (act === 'delVoice') {
     delSelectedVoice();
   }
@@ -2333,14 +2828,8 @@ async function handleAudioFile(files) {
   a.loop = true;
   a.volume = bgm.volume;
   let buf = null;
-  try {
-    const ACx = AC();
-    if (ACx) {
-      const ac = new ACx();
-      buf = await ac.decodeAudioData(await f.arrayBuffer());
-      ac.close();
-    }
-  } catch {}
+  try { buf = await decodeAudioDataSafe(await f.arrayBuffer()); }
+  catch (e) { console.warn('bgm decode failed', e); }
   bgm = { name: f.name, url, audio: a, buffer: buf, volume: bgm.volume };
   renderAll();
   showToast('BGM을 연결했어요');
@@ -2354,7 +2843,7 @@ function clearBgm() {
 }
 
 /* ---------- voice track ---------- */
-const rec = { active: false, media: null, stream: null, chunks: [], startTime: 0, t0: 0, timer: 0 };
+const rec = { active: false, media: null, stream: null, chunks: [], startTime: 0, t0: 0, timer: 0, mime: '' };
 
 function voiceNameSeq() {
   const n = voiceClips.filter((v) => /^내 목소리/.test(v.name)).length + 1;
@@ -2376,12 +2865,20 @@ async function startVoiceRecording() {
   } catch (err) {
     const name = err && err.name;
     showToast((name === 'NotAllowedError' || name === 'SecurityError')
-      ? '마이크를 열 수 없어요 · 권한을 확인하거나 음성 파일로 넣어 주세요'
+      ? '마이크 권한이 없어요 · 설정에서 허용하거나 음성 파일로 넣어 주세요'
       : '마이크를 열 수 없어요 · 음성 파일로 넣어 주세요');
     rec.stream = null;
     return;
   }
-  const mimes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  /* iOS Safari records audio/mp4 (AAC); Chrome/Android prefer webm/opus.
+     Probe in order instead of assuming webm exists. */
+  const mimes = [
+    'audio/mp4;codecs=mp4a.40.2',
+    'audio/mp4',
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus'
+  ];
   const mime = mimes.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
   try {
     rec.media = mime ? new MediaRecorder(rec.stream, { mimeType: mime }) : new MediaRecorder(rec.stream);
@@ -2394,13 +2891,22 @@ async function startVoiceRecording() {
     showToast('이 화면에서는 녹음을 지원하지 않아요 · 음성 파일로 넣어 주세요');
     return;
   }
+  rec.mime = rec.media.mimeType || mime || '';
   rec.chunks = [];
   rec.startTime = globalTime;
   rec.active = true;
   rec.t0 = performance.now();
   rec.media.ondataavailable = (e) => { if (e.data && e.data.size) rec.chunks.push(e.data); };
   rec.media.onstop = () => finalizeRecording();
-  try { rec.media.start(200); } catch { rec.active = false; return; }
+  try { rec.media.start(250); } catch (e) {
+    console.warn('recorder start failed', e);
+    rec.active = false;
+    try { rec.stream?.getTracks().forEach((t) => t.stop()); } catch {}
+    rec.stream = null;
+    showToast('녹음을 시작하지 못했어요 · 음성 파일로 넣어 주세요');
+    renderSheet();
+    return;
+  }
   stopVoicePreview();
   activeSheet = 'voice';
   sel = { type: null, id: null };
@@ -2436,18 +2942,14 @@ async function finalizeRecording() {
   renderDock();
   renderSheet();
   if (!chunks.length) { showToast('녹음된 소리가 없어요'); return; }
-  const blob = new Blob(chunks, { type: chunks[0].type || 'audio/webm' });
+  const blob = new Blob(chunks, { type: chunks[0].type || (rec.mime || 'audio/webm') });
   try {
-    const ACx = AC();
-    if (!ACx) throw new Error('no audio context');
-    const ac = new ACx();
-    const buffer = await ac.decodeAudioData(await blob.arrayBuffer());
-    ac.close();
+    const buffer = await decodeAudioDataSafe(await blob.arrayBuffer());
     pushHistory();
     const vc = {
       id: newId('v'), name: voiceNameSeq(), buffer,
       start: clamp(start, 0, Math.max(0, totalDuration() - 0.1)),
-      offset: 0, dur: buffer.duration, volume: 1
+      offset: 0, dur: buffer.duration, volume: 1, voiceEffect: 'none'
     };
     voiceClips.push(vc);
     sel = { type: 'voice', id: vc.id };
@@ -2470,9 +2972,7 @@ async function handleVoiceFiles(files) {
   const decoded = [];
   for (const f of list) {
     try {
-      const ac = new ACx();
-      const buffer = await ac.decodeAudioData(await f.arrayBuffer());
-      ac.close();
+      const buffer = await decodeAudioDataSafe(await f.arrayBuffer());
       decoded.push({ name: f.name || '음성', buffer });
     } catch (e) {
       console.warn('voice decode failed', f.name, e);
@@ -2485,7 +2985,7 @@ async function handleVoiceFiles(files) {
     voiceClips.push({
       id: newId('v'), name: d.name, buffer: d.buffer,
       start: clamp(at, 0, Math.max(0, totalDuration() - 0.1)),
-      offset: 0, dur: d.buffer.duration, volume: 1
+      offset: 0, dur: d.buffer.duration, volume: 1, voiceEffect: 'none'
     });
     at = clamp(at + d.buffer.duration, 0, Math.max(0, totalDuration() - 0.1));
   });
@@ -2510,6 +3010,7 @@ function delSelectedVoice() {
 /* ---------- export ---------- */
 let exporting = false;
 let exportCancelFlag = false;
+let exportUnsupported = false;
 let lastExportUrl = null;
 let audioSkipped = false;
 
@@ -2517,23 +3018,31 @@ async function decodeClipAudio(c) {
   if (c.kind !== 'video') return null;
   if (c.audioBuf !== undefined) return c.audioBuf;
   try {
-    const ACx = AC();
-    if (!ACx) { c.audioBuf = null; return null; }
-    const ac = new ACx();
+    /* iOS runs out of memory decoding very large files into a float buffer */
+    if (c.file && c.file.size > 260 * 1024 * 1024) { c.audioBuf = null; return null; }
     const data = await c.file.arrayBuffer();
-    c.audioBuf = await ac.decodeAudioData(data);
-    ac.close();
-  } catch { c.audioBuf = null; }
+    c.audioBuf = await decodeAudioDataSafe(data);
+  } catch (e) { console.warn('clip audio decode failed', e && e.name); c.audioBuf = null; }
   return c.audioBuf;
+}
+
+async function ensureClipEffectReady(c) {
+  if (!c || c.kind !== 'video') return null;
+  if (normEffect(c.voiceEffect) === 'none') return null;
+  const buf = await decodeClipAudio(c);
+  if (!buf) { showToast('이 클립의 소리를 읽지 못해 변조를 들을 수 없어요'); return null; }
+  try { effectedBuffer(buf, c.voiceEffect); } catch {}
+  return buf;
 }
 
 async function renderMixedAudio() {
   const total = totalDuration();
   if (total <= 0.1) return null;
-  if (total > 300) { audioSkipped = true; return null; }
+  const maxAudio = isIOS ? 180 : 300;
+  if (total > maxAudio) { audioSkipped = true; return null; }
   const OACx = OAC();
   if (!OACx) return null;
-  const sr = 48000;
+  const sr = isIOS ? 44100 : 48000;
   const off = new OACx(2, Math.max(1, Math.ceil(total * sr)), sr);
   let used = false;
   let acc = 0;
@@ -2542,16 +3051,16 @@ async function renderMixedAudio() {
     if (c.kind === 'video') {
       const buf = await decodeClipAudio(c);
       if (buf) {
-        const node = off.createBufferSource();
-        node.buffer = buf;
-        node.playbackRate.value = c.speed;
-        const g = off.createGain();
-        g.gain.value = clamp(c.volume, 0, 1);
-        node.connect(g).connect(off.destination);
         try {
-          node.start(acc, Math.min(c.trimStart, Math.max(0, buf.duration - 0.01)), Math.max(0.02, c.trimEnd - c.trimStart));
+          playBufferWithEffect(off, off.destination, buf, c.voiceEffect, {
+            when: acc,
+            offset: Math.min(c.trimStart, Math.max(0, buf.duration - 0.01)),
+            dur: Math.max(0.02, c.trimEnd - c.trimStart),
+            gain: c.volume,
+            speed: c.speed
+          });
           used = true;
-        } catch {}
+        } catch (e) { console.warn('clip mix failed', e); }
       }
     }
     acc += len;
@@ -2570,12 +3079,12 @@ async function renderMixedAudio() {
     const offset = clamp(vc.offset, 0, Math.max(0, vc.buffer.duration - 0.02));
     const dur = Math.min(vc.dur, vc.buffer.duration - offset);
     if (dur <= 0.02) continue;
-    const node = off.createBufferSource();
-    node.buffer = vc.buffer;
-    const g = off.createGain();
-    g.gain.value = clamp(vc.volume, 0, 1);
-    node.connect(g).connect(off.destination);
-    try { node.start(Math.max(0, vc.start), offset, dur); used = true; } catch {}
+    try {
+      playBufferWithEffect(off, off.destination, vc.buffer, vc.voiceEffect, {
+        when: Math.max(0, vc.start), offset, dur, gain: vc.volume
+      });
+      used = true;
+    } catch (e) { console.warn('voice mix failed', e); }
   }
   if (!used) return null;
   return off.startRendering();
@@ -2592,33 +3101,51 @@ async function startExport() {
   stopVoicePreview();
   exporting = true;
   exportCancelFlag = false;
+  exportUnsupported = false;
   audioSkipped = false;
   updateChrome();
   const prevTime = globalTime;
 
   $('#exportModal').classList.add('open');
   $('#exportTitle').textContent = '영상 내보내는 중';
-  $('#exportDesc').textContent = hasWebCodecs
-    ? 'Mediabunny + WebCodecs로 프레임 단위 MP4를 만들고 있어요.'
-    : '브라우저 인코더로 영상을 기록하고 있어요. (길이만큼 시간이 걸려요)';
+  $('#exportDesc').textContent = '내보낼 준비를 하고 있어요…';
   setExportProgress(0);
   $('#exportActions').innerHTML = '<button type="button" class="pill-btn" id="exportCancel">취소</button>';
   $('#exportCancel').addEventListener('click', () => { exportCancelFlag = true; });
 
   try {
+    /* mediabunny import may still be in flight */
+    await Promise.race([mbReady, new Promise((r) => setTimeout(r, 4000))]);
+    /* decode any clip audio that needs a voice effect before mixing */
+    const effectClips = clips.filter((c) => c.kind === 'video' && normEffect(c.voiceEffect) !== 'none');
+    for (const c of effectClips) {
+      if (exportCancelFlag) break;
+      try { await ensureClipEffectReady(c); } catch {}
+    }
+    $('#exportDesc').textContent = hasWebCodecsNow()
+      ? 'Mediabunny + WebCodecs로 프레임 단위 MP4를 만들고 있어요.'
+      : '브라우저 인코더로 영상을 기록하고 있어요. (길이만큼 시간이 걸려요)';
+
     let blob = null, ext = 'mp4';
-    if (hasWebCodecs) {
+    if (hasWebCodecsNow()) {
       try {
         blob = await exportWithMediabunny();
       } catch (err) {
         console.warn('Mediabunny export failed, falling back:', err);
         blob = null;
+        if (!exportCancelFlag) {
+          $('#exportDesc').textContent = '이 기기 인코더에서는 MP4를 바로 못 만들어 호환 모드로 다시 시도하고 있어요…';
+        }
       }
     }
     if (exportCancelFlag) { finishCancel(); return; }
     if (!blob) {
       const res = await exportWithMediaRecorder();
-      if (!res) { finishCancel(); return; }
+      if (!res) {
+        if (exportUnsupported) finishUnsupported();
+        else finishCancel();
+        return;
+      }
       blob = res.blob; ext = res.ext;
     }
     globalTime = prevTime;
@@ -2655,6 +3182,12 @@ function finishCancel() {
   exporting = false;
   updateChrome();
 }
+function finishUnsupported() {
+  $('#exportModal').classList.remove('open');
+  showToast('이 브라우저는 영상 내보내기를 지원하지 않아요 · 앱을 최신 버전으로 업데이트해 주세요');
+  exporting = false;
+  updateChrome();
+}
 
 async function exportWithMediabunny() {
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, QUALITY_HIGH, getFirstEncodableAudioCodec } = mbMod;
@@ -2664,9 +3197,21 @@ async function exportWithMediabunny() {
   if (total <= 0) throw new Error('empty');
   const totalFrames = Math.max(1, Math.ceil(total * fps));
 
+  /* H.264 needs even dimensions; iOS encoders are picky about odd sizes */
+  const w = Math.max(2, Math.floor(canvas.width / 2) * 2);
+  const h = Math.max(2, Math.floor(canvas.height / 2) * 2);
+  if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; }
+
+  let vcodec = 'avc';
+  if (typeof mbMod.getFirstEncodableVideoCodec === 'function') {
+    const picked = await mbMod.getFirstEncodableVideoCodec(['avc', 'hevc'], { width: w, height: h, bitrate: 4000000 });
+    if (!picked) throw new Error('no encodable video codec');
+    vcodec = picked;
+  }
+
   const fmt = new Mp4OutputFormat({ fastStart: 'in-memory' });
   const output = new Output({ format: fmt, target: new BufferTarget() });
-  const videoSource = new CanvasSource(canvas, { codec: 'avc', bitrate: QUALITY_HIGH });
+  const videoSource = new CanvasSource(canvas, { codec: vcodec, bitrate: QUALITY_HIGH });
   output.addVideoTrack(videoSource, { frameRate: fps });
 
   let audioBuf = null;
@@ -2740,36 +3285,71 @@ function connectElement(el, key) {
 function scheduleFallbackVoice(from) {
   const g = fallbackAudio;
   if (!g) return;
+  const base = g.ac.currentTime + 0.05;
   voiceClips.forEach((vc) => {
     if (!vc.buffer) return;
     const rel = vc.start - from;
     const offset = rel < 0 ? -rel : 0;
-    const when = g.ac.currentTime + Math.max(0, rel);
+    const when = base + Math.max(0, rel);
     const dur = Math.min(vc.dur, vc.buffer.duration - vc.offset) - offset;
     if (dur <= 0.02) return;
-    const src = g.ac.createBufferSource();
-    src.buffer = vc.buffer;
-    const gain = g.ac.createGain();
-    gain.gain.value = clamp(vc.volume, 0, 1);
-    src.connect(gain).connect(g.dest);
-    try { src.start(when, vc.offset + offset, dur); g.nodes.push(src); } catch {}
+    try {
+      const res = playBufferWithEffect(g.ac, g.dest, vc.buffer, vc.voiceEffect, {
+        when, offset: vc.offset + offset, dur, gain: vc.volume
+      });
+      if (res) g.nodes.push(res.src, res.chain);
+    } catch {}
+  });
+  /* video clips with a voice effect: element audio is muted in the recording
+     (gain 0) and the processed buffer is scheduled instead */
+  let acc = 0;
+  clips.forEach((c) => {
+    const len = clipLen(c);
+    if (c.kind === 'video' && normEffect(c.voiceEffect) !== 'none' && c.audioBuf) {
+      const rel = acc - from;
+      const skip = rel < 0 ? -rel : 0;
+      const when = base + Math.max(0, rel);
+      const span = (c.trimEnd - c.trimStart) / (c.speed || 1);
+      const dur = span - skip;
+      if (dur > 0.02) {
+        try {
+          const res = playBufferWithEffect(g.ac, g.dest, c.audioBuf, c.voiceEffect, {
+            when, offset: c.trimStart + skip * (c.speed || 1), dur, gain: c.volume, speed: c.speed
+          });
+          if (res) g.nodes.push(res.src, res.chain);
+        } catch {}
+      }
+    }
+    acc += len;
   });
 }
 function cleanupFallbackAudio() {
   if (!fallbackAudio) return;
-  fallbackAudio.nodes.forEach((n) => { try { n.stop(); } catch {} try { n.disconnect(); } catch {} });
+  fallbackAudio.nodes.forEach((n) => {
+    try { n.stop(); } catch {}
+    try { n.dispose && n.dispose(); } catch {}
+    try { n.disconnect(); } catch {}
+  });
   fallbackAudio.nodes = [];
 }
 
 async function exportWithMediaRecorder() {
-  let stream = canvas.captureStream(30);
+  if (typeof canvas.captureStream !== 'function') {
+    exportUnsupported = true;
+    return null;
+  }
+  const stream = canvas.captureStream(30);
   const ga = ensureFallbackAudio();
   const wantsAudio = clips.some((c) => c.kind === 'video') || !!bgm.audio || voiceClips.length > 0;
   if (ga && wantsAudio) {
     clips.forEach((c) => {
       if (c.kind !== 'video' || !c.video) return;
       const g = connectElement(c.video, c.id);
-      if (g) { try { g.gain.value = clamp(c.volume, 0, 1); } catch {} }
+      if (!g) return;
+      const eff = normEffect(c.voiceEffect);
+      try {
+        g.gain.value = (eff !== 'none' && c.audioBuf) ? 0 : clamp(c.volume, 0, 1);
+      } catch {}
     });
     if (bgm.audio) {
       const g = connectElement(bgm.audio, 'bgm');
@@ -2780,10 +3360,10 @@ async function exportWithMediaRecorder() {
   }
   const withAudio = stream.getAudioTracks().length > 0;
   const mimes = withAudio
-    ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-    : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+    : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const mime = mimes.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
-  const chunks = [];
+  let chunks = [];
   let recd;
   try {
     recd = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 }) : new MediaRecorder(stream);
@@ -2824,13 +3404,25 @@ async function exportWithMediaRecorder() {
 /* ---------- wiring ---------- */
 function pickMedia() {
   const inp = $('#videoInput');
-  inp.value = '';
-  inp.click();
+  /* clear before opening so choosing the same file again still fires change */
+  try { inp.value = ''; } catch {}
+  try { inp.click(); } catch (e) { showToast('파일 선택창을 열지 못했어요'); }
 }
 $('#emptyAddBtn').addEventListener('click', pickMedia);
-$('#videoInput').addEventListener('change', (e) => handleMediaFiles(e.target.files));
-$('#audioInput').addEventListener('change', (e) => handleAudioFile(e.target.files));
-$('#voiceInput').addEventListener('change', (e) => handleVoiceFiles(e.target.files));
+/* Copy the FileList first, then clear the input: clearing before reading can
+   drop the files on iOS. */
+function bindFileInput(id, handler) {
+  const el = $('#' + id);
+  el.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    try { e.target.value = ''; } catch {}
+    if (!files.length) { showToast('파일을 선택하지 않았어요'); return; }
+    handler(files);
+  });
+}
+bindFileInput('videoInput', handleMediaFiles);
+bindFileInput('audioInput', (files) => handleAudioFile(files));
+bindFileInput('voiceInput', handleVoiceFiles);
 $('#undoBtn').addEventListener('click', undo);
 $('#redoBtn').addEventListener('click', redo);
 $('#ratioBtn').addEventListener('click', () => {
@@ -2864,6 +3456,17 @@ window.__cut = {
   get total() { return totalDuration(); },
   get bgm() { return bgm; },
   get history() { return hist; },
+  get effects() { return VOICE_EFFECTS; },
+  get engine() { return { mbStatus, webcodecs: hasWebCodecsNow(), ios: isIOS }; },
+  setVoiceEffect(id, eff) {
+    const vc = voiceClips.find((v) => v.id === id);
+    if (vc) { vc.voiceEffect = normEffect(eff); return true; }
+    const c = clips.find((x) => x.id === id);
+    if (c) { c.voiceEffect = normEffect(eff); return true; }
+    return false;
+  },
+  pitchShiftBuffer,
+  effectedBuffer,
   renderMixedAudio,
   renderFrameAt,
   drawComposition,
