@@ -411,6 +411,12 @@
   }
   .voice-block > span { overflow: hidden; text-overflow: ellipsis; }
   .voice-block.selected { border-color: #fff; background: rgba(245, 183, 73, 0.42); color: #fff; }
+  /* speed badge inside an audio bar (CapCut shows "1.3x" there) */
+  .v-spd {
+    font-family: "JetBrains Mono", monospace; font-size: 9.5px; font-weight: 700;
+    color: rgba(255, 230, 184, 0.72); margin-right: 4px; letter-spacing: -0.2px;
+  }
+  .v-spd.on { color: #fff; background: rgba(255, 255, 255, 0.16); border-radius: 4px; padding: 0 3px; }
 
   .bgm-block {
     position: absolute; height: 22px; border-radius: 5px;
@@ -1500,6 +1506,9 @@ const TRANSITIONS = [
 const TRANS_NAME = (id) => (TRANSITIONS.find((t) => t.id === id) || TRANSITIONS[0]).name;
 
 /* ---------- state ---------- */
+/* A photo holds its frame for as long as you want, so its clip has no source
+   length to clamp against: 0.2s up to 5 minutes. */
+const IMAGE_MAX_LEN = 300;
 let ratioIdx = 0;
 let pxPerSec = 52;
 let projectMuted = false;      // timeline 🔇: mutes every original clip sound
@@ -1511,7 +1520,7 @@ let clips = [];          // {id, kind:'video'|'image', ...}
 let subtitles = [];
 let voiceClips = [];     // {id, name, buffer, start, offset, dur, volume}
 const filterState = { preset: 'none', brightness: 100, contrast: 100 };
-let bgm = { name: '', url: '', audio: null, buffer: null, volume: 0.45 };
+let bgm = { name: '', url: '', audio: null, buffer: null, volume: 0.45, speed: 1 };
 let sel = { type: null, id: null };
 let activeSheet = null;
 let isPlaying = false;
@@ -1519,6 +1528,7 @@ let globalTime = 0;
 let rafId = 0;
 let lastTick = 0;
 let programmaticScroll = false;
+let trimGesture = false;       // a trim handle owns this touch: scrolling must not seek
 let snapGuides = { x: false, y: false };
 const playingClipIds = new Set();
 let seekSeq = 0;
@@ -1577,6 +1587,26 @@ function haptic(ms = 10) {
   } catch {}
 }
 function clipLen(c) { return Math.max(0.1, (c.trimEnd - c.trimStart) / c.speed); }
+
+/* ---------- voice speed (0.5x–3x) ----------
+   Like a clip's speed: the block keeps the source span it already had, and the
+   timeline length becomes that span divided by the rate. Playback uses the same
+   playbackRate so the preview and the exported mix sound the same. */
+function voiceRate(v) { return clamp(+((v && v.speed) || 1), 0.5, 3); }
+function voiceSrcSpan(v) {
+  const avail = Math.max(0.02, (v.buffer ? v.buffer.duration : v.dur) - (v.offset || 0));
+  return Math.min(v.dur * voiceRate(v), avail);
+}
+function voiceDurAt(v, rate) { return Math.max(0.1, voiceSrcSpan(v) / clamp(rate, 0.5, 3)); }
+function speedLabel(rate) {
+  const r = Math.round(rate * 100) / 100;
+  return (r === Math.round(r) ? r.toFixed(1) : String(r)) + 'x';
+}
+function bgmRate() { return clamp(+((bgm && bgm.speed) || 1), 0.5, 2); }
+function applyBgmRate() {
+  if (!bgm.audio) return;
+  try { bgm.audio.playbackRate = bgmRate(); } catch {}
+}
 function totalDuration() { return clips.reduce((a, c) => a + clipLen(c), 0); }
 /* The project is as long as the video track or the last audio clip, whichever
    runs longer: a voiceover may outlast the picture (CapCut lets it). */
@@ -1978,7 +2008,7 @@ async function seekGlobal(t, fromScroll = false) {
 
 let scrollQueued = false;
 tlViewport.addEventListener('scroll', () => {
-  if (programmaticScroll || isPlaying || recBusy()) return;
+  if (programmaticScroll || trimGesture || isPlaying || recBusy()) return;
   const max = contentWidth();
   if (tlViewport.scrollLeft > max + 1) {
     tlViewport.scrollLeft = max;
@@ -2225,13 +2255,16 @@ function startVoicePreview(from) {
     const base = ac.currentTime + 0.05;
     voiceClips.forEach((vc) => {
       if (!vc.buffer) return;
+      const rate = voiceRate(vc);
       const rel = vc.start - from;
-      const offset = rel < 0 ? -rel : 0;
+      const skip = rel < 0 ? -rel : 0;              /* timeline seconds already gone */
       const when = base + Math.max(0, rel);
-      const dur = Math.min(vc.dur, vc.buffer.duration - vc.offset) - offset;
+      const srcSpan = voiceSrcSpan(vc);
+      const srcSkip = Math.min(skip * rate, Math.max(0, srcSpan - 0.02));
+      const dur = srcSpan - srcSkip;
       if (dur <= 0.02) return;
       const res = playBufferWithEffect(ac, ac.destination, vc.buffer, vc.voiceEffect, {
-        when, offset: vc.offset + offset, dur, gain: vc.volume
+        when, offset: vc.offset + srcSkip, dur, gain: vc.volume, speed: rate
       });
       if (res) voiceNodes.push(res.src, res.chain);
     });
@@ -2258,9 +2291,8 @@ function previewVoiceClip(vc) {
   if (!ac) { showToast('이 화면에서는 소리를 미리 들을 수 없어요'); return; }
   stopVoicePreview();
   try {
-    const dur = Math.min(vc.dur, vc.buffer.duration - vc.offset);
     const res = playBufferWithEffect(ac, ac.destination, vc.buffer, vc.voiceEffect, {
-      offset: vc.offset, dur, gain: vc.volume
+      offset: vc.offset, dur: voiceSrcSpan(vc), gain: vc.volume, speed: voiceRate(vc)
     });
     if (res) voiceNodes.push(res.src, res.chain);
   } catch (e) { console.warn('preview failed', e); }
@@ -2822,12 +2854,15 @@ function renderTimeline() {
     const left = Math.round(Math.max(0, v.start) * pxPerSec);
     const w = Math.max(40, Math.round(v.dur * pxPerSec));
     const selected = sel.type === 'voice' && sel.id === v.id;
-    return `<div class="voice-block ${selected ? 'selected' : ''}" data-id="${v.id}" style="left:${left}px;width:${w}px" title="${esc(v.name)}">
+    const rate = voiceRate(v);
+    const spd = `<b class="v-spd${rate !== 1 ? ' on' : ''}">${speedLabel(rate)}</b>`;
+    return `<div class="voice-block ${selected ? 'selected' : ''}" data-id="${v.id}" style="left:${left}px;width:${w}px" title="${esc(v.name)}${rate !== 1 ? ' · ' + speedLabel(rate) : ''}">
       <canvas data-voice="${v.id}"></canvas>
-      <span>1.0x · ${esc(v.name)}${normEffect(v.voiceEffect) !== 'none' ? ' · ' + esc(voiceEffectName(v.voiceEffect)) : ''}</span></div>`;
+      <span>${spd}${esc(v.name)}${normEffect(v.voiceEffect) !== 'none' ? ' · ' + esc(voiceEffectName(v.voiceEffect)) : ''}</span></div>`;
   }).join('');
   if (bgm.name) {
-    ab += `<div class="bgm-block" data-act="audioMenu" style="left:0;width:${Math.max(90, Math.round(realTotal * pxPerSec))}px">${esc(bgm.name)}</div>`;
+    const bRate = bgmRate();
+    ab += `<div class="bgm-block" data-act="audioMenu" style="left:0;width:${Math.max(90, Math.round(realTotal * pxPerSec))}px">${esc(bgm.name)}${bRate !== 1 ? ` <b class="v-spd on">${speedLabel(bRate)}</b>` : ''}</div>`;
   }
   if (!voiceClips.length && !bgm.name) {
     ab = `<button type="button" class="track-add" data-act="audioMenu" style="left:0;width:${Math.max(230, contentW)}px">
@@ -2905,6 +2940,7 @@ function toolItem(act, label, icon, cls = '', val = null) {
     (act === 'voice' && activeSheet === 'voice') ||
     (act === 'audio' && activeSheet === 'audio') ||
     (act === 'speed' && activeSheet === 'speed') ||
+    (act === 'vspeed' && activeSheet === 'vspeed') ||
     (act === 'vol' && activeSheet === 'vol') ||
     (act === 'voicefx' && activeSheet === 'voicefx') ||
     (act === 'look' && activeSheet === 'look') ||
@@ -2961,6 +2997,7 @@ function renderDock() {
   } else if (toolGroup === 'audio') {
     if (sel.type === 'voice') {
       html = backItem() +
+        toolItem('vspeed', '속도', ICONS.speed) +
         toolItem('vol', '볼륨', ICONS.vol) +
         toolItem('voicefx', '음성변환', ICONS.mic) +
         toolItem('previewVoice', '미리듣기', ICONS.play) +
@@ -3082,7 +3119,27 @@ function renderSheet() {
   panel.setAttribute('aria-hidden', 'false');
   let html = '';
 
-  if ((activeSheet === 'speed' || activeSheet === 'vol' || activeSheet === 'look' || activeSheet === 'trans') && sel.type === 'clip') {
+  if (activeSheet === 'vspeed' && sel.type === 'voice') {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) { activeSheet = null; renderSheet(); return; }
+    const rate = voiceRate(vc);
+    html = sheetHeader('속도', speedLabel(rate)) + `<div class="sheet-body">
+      <div class="chip-group">
+        ${[0.5, 0.7, 1, 1.3, 1.5, 2, 3].map((sp) =>
+          `<button type="button" class="seg-chip ${Math.abs(rate - sp) < 0.001 ? 'active' : ''}" data-act="setVoiceSpeed" data-val="${sp}">${sp}x</button>`).join('')}
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label>미세</label>
+        <input type="range" id="vSpeedRange" min="0.5" max="3" step="0.1" value="${rate}">
+        <span class="val-mono" id="vSpeedVal">${speedLabel(rate)}</span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="seg-chip" data-act="previewVoice">${ICONS.play}이 속도로 듣기</button>
+        <span class="val-mono" style="margin-left:auto">${vc.dur.toFixed(1)}s</span>
+      </div>
+      <div class="hint">속도를 바꾸면 이 오디오의 길이가 원본 ÷ 속도로 함께 바뀝니다. 미리 듣기와 내보내기에도 같은 속도가 들어가요.</div>
+    </div>`;
+  } else if ((activeSheet === 'speed' || activeSheet === 'vol' || activeSheet === 'look' || activeSheet === 'trans') && sel.type === 'clip') {
     const c = clips.find((x) => x.id === sel.id);
     if (!c) { activeSheet = null; renderSheet(); return; }
     if (activeSheet === 'speed') {
@@ -3122,7 +3179,7 @@ function renderSheet() {
         </div>
         ${c.kind === 'image' ? `<div class="row">
           <label>길이</label>
-          <input type="number" class="num" id="imgDur" step="0.1" min="0.5" max="30" value="${clipLen(c).toFixed(1)}">
+          <input type="number" class="num" id="imgDur" step="0.1" min="0.5" max="${IMAGE_MAX_LEN}" value="${clipLen(c).toFixed(1)}">
           <span class="sep">초</span>
         </div>` : ''}
         <div class="row">
@@ -3257,10 +3314,20 @@ function renderSheet() {
         <input type="range" id="bgmRange" min="0" max="1" step="0.01" value="${bgm.volume}">
         <span class="val-mono" id="bgmVal">${Math.round(bgm.volume * 100)}%</span>
       </div>
-      <div class="hint">영상 길이에 맞춰 반복 재생되고, 내보내기에도 함께 담겨요.</div>
+      <div class="row">
+        <label>속도</label>
+        <input type="range" id="bgmSpeed" min="0.5" max="2" step="0.05" value="${bgmRate()}">
+        <span class="val-mono" id="bgmSpeedVal">${speedLabel(bgmRate())}</span>
+      </div>
+      <div class="hint">영상 길이에 맞춰 반복 재생되고, 내보내기에도 함께 담겨요. 속도를 바꾸면 음악의 빠르기도 함께 바뀌어요.</div>
     </div>`;
   } else if (activeSheet === 'voice') {
     const vc = sel.type === 'voice' ? voiceClips.find((v) => v.id === sel.id) : null;
+    const CHECK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>`;
+    /* the review step's ✓ puts the take on the voice track; the other steps' ✓
+       just closes the panel, so the two buttons are spelled out separately */
+    const REC_CONFIRM_BTN = `<button type="button" class="rec-check" data-act="recConfirm" aria-label="확인">${CHECK_SVG}</button>`;
+    const REC_DONE_BTN = `<button type="button" class="rec-check" data-act="recDone" aria-label="확인">${CHECK_SVG}</button>`;
     const head = (label, extra = '', checkAct = 'recDone') => `<div class="sheet-head">
       <button type="button" class="rec-head-btn danger" data-act="recDelete">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a8 8 0 118 8"/><path d="M4 4v6h6"/></svg>
@@ -3268,9 +3335,7 @@ function renderSheet() {
       </button>
       <span class="rec-head-title">${label}</span>
       ${extra}
-      <button type="button" class="rec-check" data-act="${checkAct}" aria-label="확인">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
-      </button>
+      ${checkAct === 'recConfirm' ? REC_CONFIRM_BTN : REC_DONE_BTN}
     </div>`;
     const micRow = (live) => `<div class="rec-top">
       <button type="button" class="rec-side ${rec.muteProject ? 'on' : ''}" data-act="recMute" role="switch" aria-checked="${rec.muteProject ? 'true' : 'false'}">
@@ -3312,12 +3377,18 @@ function renderSheet() {
         <div class="rec-mic-hint">${busy ? '녹음을 저장하고 있어요' : live ? (rec.mode === 'hold' ? '손을 떼면 바로 정지해요' : '다시 탭하면 정지해요') : '3 · 2 · 1 카운트다운 중'}</div>
       </div>`;
     } else if (vc) {
+      const rate = voiceRate(vc);
       html = sheetHeader('목소리 · ' + vc.name, vc.dur.toFixed(1) + 's', false, `<button type="button" class="sheet-link" data-act="voiceList">목록</button>`) + `<div class="sheet-body">
         <div class="row">
           <label>시작</label>
           <input type="number" class="num" id="vStart" step="0.1" min="0" value="${vc.start.toFixed(1)}">
           <span class="sep">초</span>
           <button type="button" class="seg-chip" data-act="previewVoice" style="margin-left:auto">${ICONS.play}미리 듣기</button>
+        </div>
+        <div class="row">
+          <label>속도</label>
+          <button type="button" class="seg-chip ${rate !== 1 ? 'active' : ''}" data-act="vspeed">${ICONS.speed}${speedLabel(rate)}</button>
+          <span class="sep" style="color:var(--sub)">길이 ${vc.dur.toFixed(1)}s</span>
         </div>
         <div class="row">
           <label>볼륨</label>
@@ -3344,7 +3415,7 @@ function renderSheet() {
         ${voiceClips.length ? `<div class="voice-list" style="margin-top:6px">
           ${voiceClips.map((v) => `<button type="button" class="voice-item ${sel.type === 'voice' && sel.id === v.id ? 'sel' : ''}" data-act="pickVoiceClip" data-id="${v.id}">
             <span class="vi-name">${esc(v.name)}</span>
-            <span class="vi-meta">${v.start.toFixed(1)}s · ${Math.round(v.volume * 100)}%</span>
+            <span class="vi-meta">${v.start.toFixed(1)}s · ${Math.round(v.volume * 100)}%${voiceRate(v) !== 1 ? ' · ' + speedLabel(voiceRate(v)) : ''}</span>
           </button>`).join('')}
         </div>` : ''}
       </div>`;
@@ -3413,7 +3484,7 @@ function bindSheetInputs() {
   live($('#imgDur'), () => {
     const c = clips.find((x) => x.id === sel.id);
     if (!c || c.kind !== 'image') return;
-    const v = clamp(parseFloat($('#imgDur').value) || 3, 0.5, 30);
+    const v = clamp(parseFloat($('#imgDur').value) || 3, 0.5, IMAGE_MAX_LEN);
     c.duration = Math.max(v, c.trimStart + 0.2);
     c.trimEnd = c.duration;
     renderTimeline();
@@ -3493,6 +3564,20 @@ function bindSheetInputs() {
     $('#bgmVal').textContent = Math.round(bgm.volume * 100) + '%';
     if (bgm.audio) { try { bgm.audio.volume = bgm.volume; } catch {} }
   });
+  live($('#bgmSpeed'), () => {
+    bgm.speed = clamp(parseFloat($('#bgmSpeed').value) || 1, 0.5, 2);
+    const el = $('#bgmSpeedVal');
+    if (el) el.textContent = speedLabel(bgm.speed);
+    applyBgmRate();
+    renderTimeline();
+  });
+  live($('#vSpeedRange'), () => {
+    const vc = voiceClips.find((v) => v.id === sel.id);
+    if (!vc) return;
+    setVoiceSpeed(vc, +$('#vSpeedRange').value);
+    const el = $('#vSpeedVal');
+    if (el) el.textContent = speedLabel(voiceRate(vc));
+  });
 }
 
 /* ---------- chrome ---------- */
@@ -3560,6 +3645,31 @@ function setClipSpeed(val) {
   c.speed = val;
   renderAll();
   seekGlobal(clamp(globalTime, 0, projectDuration()));
+}
+
+/* Changing a voiceover's speed keeps the source span it already covers and
+   re-times the block: dur = source span / rate, exactly like CapCut. */
+function setVoiceSpeed(vc, val) {
+  if (!vc) return;
+  const next = clamp(Math.round((+val || 1) * 100) / 100, 0.5, 3);
+  const cur = voiceRate(vc);
+  if (Math.abs(next - cur) < 0.001) return;
+  const dur = voiceDurAt(vc, next);
+  vc.speed = next;
+  vc.dur = dur;
+  markGesture();
+  renderTimeline();
+  syncReadout();
+  if (globalTime > projectDuration()) { globalTime = projectDuration(); drawComposition(globalTime); }
+}
+
+function setVoiceSpeedForSel(val) {
+  const vc = voiceClips.find((v) => v.id === sel.id);
+  if (!vc) return;
+  pushHistory();
+  setVoiceSpeed(vc, val);
+  renderSheet();
+  renderDock();
 }
 
 function splitSelectedClip() {
@@ -3803,9 +3913,62 @@ stageEl.addEventListener('click', (e) => {
 });
 
 /* ---------- timeline gestures ---------- */
+/* A trim drag belongs to one clip edge, not to the scroller: the finger may
+   run past the screen edge, so the timeline scrolls under it and that scroll
+   counts into the edge's new time — that is how a 3s photo grows past what one
+   screen width allows (CapCut does the same). The capture sits on the track
+   container because the clip element is re-rendered on every move. */
 (() => {
   let trimState = null;
+  let raf = 0;
   const vt = $('#videoTrack');
+  const EDGE = 64;      // px from a viewport edge where auto-scroll starts
+  const SLOW = 0.02;    // timeline seconds gained per frame at the inner edge
+  const FAST = 0.10;    // ... and with the finger on the edge (≈6s per second held)
+
+  /* auto-scroll speed follows the zoom, so the seconds-per-second rate a held
+     finger produces stays the same at every scale */
+  function edgeRate(x, left, right) {
+    if (x > right - EDGE) return SLOW + (FAST - SLOW) * Math.min(1, (x - (right - EDGE)) / EDGE);
+    if (x < left + EDGE) return -(SLOW + (FAST - SLOW) * Math.min(1, ((left + EDGE) - x) / EDGE));
+    return 0;
+  }
+
+  function applyTrim() {
+    if (!trimState) return;
+    const c = trimState.clip;
+    const px = (trimState.clientX - trimState.startX) + trimState.scrollAccum;
+    const dt = (px / pxPerSec) * c.speed;
+    if (trimState.side === 'left') {
+      const prev = c.trimStart;
+      c.trimStart = clamp(trimState.origStart + dt, 0, c.trimEnd - 0.2);
+      if (Math.floor(prev) !== Math.floor(c.trimStart) || (c.trimStart === 0 && prev !== 0)) haptic(6);
+    } else {
+      const maxEnd = c.kind === 'image' ? IMAGE_MAX_LEN : c.duration;
+      const prev = c.trimEnd;
+      c.trimEnd = clamp(trimState.origEnd + dt, c.trimStart + 0.2, maxEnd);
+      if (Math.floor(prev) !== Math.floor(c.trimEnd) || (c.trimEnd === maxEnd && prev !== maxEnd)) haptic(6);
+      if (c.kind === 'image' && c.trimEnd > c.duration) c.duration = c.trimEnd;
+    }
+    markGesture();
+    renderTimeline();
+    syncReadout();
+  }
+
+  function autoScroll() {
+    raf = 0;
+    if (!trimState) return;
+    const r = tlViewport.getBoundingClientRect();
+    const rate = edgeRate(trimState.clientX, r.left, r.right);
+    if (rate) {
+      const before = tlViewport.scrollLeft;
+      tlViewport.scrollLeft = before + rate * pxPerSec;
+      const moved = tlViewport.scrollLeft - before;
+      if (moved) { trimState.scrollAccum += moved; applyTrim(); }
+    }
+    raf = requestAnimationFrame(autoScroll);
+  }
+
   vt.addEventListener('pointerdown', (e) => {
     const h = e.target.closest('.trim-handle');
     if (!h) return;
@@ -3814,33 +3977,26 @@ stageEl.addEventListener('click', (e) => {
     const c = clips.find((x) => x.id === h.dataset.id);
     if (!c) return;
     beginGesture();
-    trimState = { clip: c, side: h.dataset.side, startX: e.clientX, origStart: c.trimStart, origEnd: c.trimEnd, id: e.pointerId };
+    trimGesture = true;
+    trimState = {
+      clip: c, side: h.dataset.side, startX: e.clientX, clientX: e.clientX, scrollAccum: 0,
+      origStart: c.trimStart, origEnd: c.trimEnd, id: e.pointerId
+    };
     haptic(8);
-    try { h.setPointerCapture(e.pointerId); } catch {}
+    try { vt.setPointerCapture(e.pointerId); } catch {}
+    if (!raf) raf = requestAnimationFrame(autoScroll);
   });
   window.addEventListener('pointermove', (e) => {
     if (!trimState) return;
-    markGesture();
-    const dt = ((e.clientX - trimState.startX) / pxPerSec) * trimState.clip.speed;
-    const c = trimState.clip;
-    if (trimState.side === 'left') {
-      const prev = c.trimStart;
-      c.trimStart = clamp(trimState.origStart + dt, 0, c.trimEnd - 0.2);
-      if (Math.floor(prev) !== Math.floor(c.trimStart) || (c.trimStart === 0 && prev !== 0)) haptic(6);
-    } else {
-      const maxEnd = c.kind === 'image' ? 30 : c.duration;
-      const prev = c.trimEnd;
-      c.trimEnd = clamp(trimState.origEnd + dt, c.trimStart + 0.2, maxEnd);
-      if (Math.floor(prev) !== Math.floor(c.trimEnd) || (c.trimEnd === maxEnd && prev !== maxEnd)) haptic(6);
-      if (c.kind === 'image' && c.trimEnd > c.duration) c.duration = c.trimEnd;
-    }
-    renderTimeline();
-    syncReadout();
+    trimState.clientX = e.clientX;
+    applyTrim();
     e.preventDefault();
   }, { passive: false });
   const endTrim = () => {
     if (!trimState) return;
     trimState = null;
+    trimGesture = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     suppressTimelineClickUntil = performance.now() + 350;
     commitGesture();
     seekGlobal(clamp(globalTime, 0, totalDuration()));
@@ -3943,6 +4099,7 @@ dockEl.addEventListener('click', (e) => {
   else if (act === 'audioMenu' || act === 'audio') toggleSheet('audio');
   else if (act === 'split') splitSelectedClip();
   else if (act === 'speed') toggleSheet('speed');
+  else if (act === 'vspeed') toggleSheet('vspeed');
   else if (act === 'vol') toggleSheet('vol');
   else if (act === 'voicefx') toggleSheet('voicefx');
   else if (act === 'filter') toggleSheet('filter');
@@ -3979,6 +4136,7 @@ sheetEl.addEventListener('click', (e) => {
   else if (act === 'closeSheet') closeSheet();
   else if (act === 'deselect') deselect();
   else if (act === 'setSpeed') setClipSpeed(+el.dataset.val);
+  else if (act === 'setVoiceSpeed') setVoiceSpeedForSel(+el.dataset.val);
   else if (act === 'setFit') setClipFit(el.dataset.val);
   else if (act === 'rot90') rotateClip();
   else if (act === 'mirror') mirrorClip();
@@ -4092,10 +4250,11 @@ async function handleAudioFile(files) {
   const a = new Audio(url);
   a.loop = true;
   a.volume = bgm.volume;
+  try { a.playbackRate = clamp(+((bgm.speed || 1)), 0.5, 2); } catch {}
   let buf = null;
   try { buf = await decodeAudioDataSafe(await f.arrayBuffer()); }
   catch (e) { console.warn('bgm decode failed', e); }
-  bgm = { name: f.name, url, audio: a, buffer: buf, volume: bgm.volume };
+  bgm = { name: f.name, url, audio: a, buffer: buf, volume: bgm.volume, speed: bgm.speed || 1 };
   renderAll();
   showToast('BGM을 연결했어요');
 }
@@ -4103,7 +4262,7 @@ function clearBgm() {
   pushHistory();
   if (bgm.audio) { try { bgm.audio.pause(); } catch {} }
   if (bgm.url) { try { URL.revokeObjectURL(bgm.url); } catch {} }
-  bgm = { name: '', url: '', audio: null, buffer: null, volume: 0.45 };
+  bgm = { name: '', url: '', audio: null, buffer: null, volume: 0.45, speed: 1 };
   renderAll();
 }
 
@@ -4767,7 +4926,7 @@ function confirmRecording() {
   const at = clamp(rv.startAt, 0, Math.max(0, total));
   const vc = {
     id: newId('v'), name: voiceNameSeq(), buffer: rv.buffer,
-    start: at, offset: 0, dur: rv.buffer.duration, volume: 1, voiceEffect: normEffect(rv.effect)
+    start: at, offset: 0, dur: rv.buffer.duration, speed: 1, volume: 1, voiceEffect: normEffect(rv.effect)
   };
   disposeReview();
   pushHistory();
@@ -4846,7 +5005,7 @@ async function handleVoiceFiles(files) {
     voiceClips.push({
       id: newId('v'), name: d.name, buffer: d.buffer,
       start: clamp(at, 0, Math.max(0, totalDuration() - 0.1)),
-      offset: 0, dur: d.buffer.duration, volume: 1, voiceEffect: 'none'
+      offset: 0, dur: d.buffer.duration, speed: 1, volume: 1, voiceEffect: 'none'
     });
     at = clamp(at + d.buffer.duration, 0, Math.max(0, totalDuration() - 0.1));
   });
@@ -4931,6 +5090,7 @@ async function renderMixedAudio() {
     const node = off.createBufferSource();
     node.buffer = bgm.buffer;
     node.loop = true;
+    try { node.playbackRate.value = bgmRate(); } catch {}
     const g = off.createGain();
     g.gain.value = clamp(bgm.volume, 0, 1);
     node.connect(g).connect(off.destination);
@@ -4938,12 +5098,13 @@ async function renderMixedAudio() {
   }
   for (const vc of voiceClips) {
     if (!vc.buffer) continue;
+    const rate = voiceRate(vc);
     const offset = clamp(vc.offset, 0, Math.max(0, vc.buffer.duration - 0.02));
-    const dur = Math.min(vc.dur, vc.buffer.duration - offset);
+    const dur = Math.min(vc.dur * rate, vc.buffer.duration - offset);
     if (dur <= 0.02) continue;
     try {
       playBufferWithEffect(off, off.destination, vc.buffer, vc.voiceEffect, {
-        when: Math.max(0, vc.start), offset, dur, gain: vc.volume
+        when: Math.max(0, vc.start), offset, dur, gain: vc.volume, speed: rate
       });
       used = true;
     } catch (e) { console.warn('voice mix failed', e); }
@@ -5174,14 +5335,17 @@ function scheduleFallbackVoice(from) {
   const base = g.ac.currentTime + 0.05;
   voiceClips.forEach((vc) => {
     if (!vc.buffer) return;
+    const rate = voiceRate(vc);
     const rel = vc.start - from;
-    const offset = rel < 0 ? -rel : 0;
+    const skip = rel < 0 ? -rel : 0;
     const when = base + Math.max(0, rel);
-    const dur = Math.min(vc.dur, vc.buffer.duration - vc.offset) - offset;
+    const srcSpan = voiceSrcSpan(vc);
+    const srcSkip = Math.min(skip * rate, Math.max(0, srcSpan - 0.02));
+    const dur = srcSpan - srcSkip;
     if (dur <= 0.02) return;
     try {
       const res = playBufferWithEffect(g.ac, g.dest, vc.buffer, vc.voiceEffect, {
-        when, offset: vc.offset + offset, dur, gain: vc.volume
+        when, offset: vc.offset + srcSkip, dur, gain: vc.volume, speed: rate
       });
       if (res) g.nodes.push(res.src, res.chain);
     } catch {}
@@ -5341,7 +5505,7 @@ function newProject() {
   clips = [];
   subtitles = [];
   voiceClips = [];
-  bgm = { name: '', url: '', audio: null, buffer: null, volume: 0.45 };
+  bgm = { name: '', url: '', audio: null, buffer: null, volume: 0.45, speed: 1 };
   filterState.preset = 'none'; filterState.brightness = 100; filterState.contrast = 100;
   projectMuted = false;
   hist.undo = []; hist.redo = [];
