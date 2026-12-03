@@ -1756,6 +1756,7 @@ function togglePlay() {
     showToast('녹음 중이에요 · 정지한 뒤 재생해 주세요');
     return;
   }
+  if (rec.phase === 'countdown') { showToast('곧 녹음이 시작돼요'); return; }
   if (isPlaying) {
     isPlaying = false;
     cancelAnimationFrame(rafId);
@@ -1807,7 +1808,11 @@ function playLoop(now) {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && isPlaying) togglePlay();
+  if (!document.hidden) return;
+  /* backgrounding freezes the preview clock but not the recorder, so a
+     recording in progress is stopped instead of drifting */
+  if (rec.phase === 'recording') { stopVoiceRecording(); return; }
+  if (isPlaying) togglePlay();
 });
 
 /* ---------- media loading ---------- */
@@ -3894,6 +3899,7 @@ function setExportProgress(pct) {
 
 async function startExport() {
   if (!clips.length || exporting) return;
+  if (recBusy()) { showToast('녹음 중이에요 · 정지한 뒤 내보내 주세요'); return; }
   if (isPlaying) togglePlay();
   stopVoicePreview();
   exporting = true;
@@ -4248,8 +4254,8 @@ $('#ratioBtn').addEventListener('click', () => {
   drawComposition(globalTime);
 });
 $('#playBtn').addEventListener('click', togglePlay);
-$('#framePrev').addEventListener('click', () => { if (clips.length) seekGlobal(globalTime - 1 / 30); });
-$('#frameNext').addEventListener('click', () => { if (clips.length) seekGlobal(globalTime + 1 / 30); });
+$('#framePrev').addEventListener('click', () => { if (clips.length && !recBusy()) seekGlobal(globalTime - 1 / 30); });
+$('#frameNext').addEventListener('click', () => { if (clips.length && !recBusy()) seekGlobal(globalTime + 1 / 30); });
 $('#zoomOut').addEventListener('click', () => zoomTimeline(-14));
 $('#zoomIn').addEventListener('click', () => zoomTimeline(14));
 $('#exportBtn').addEventListener('click', startExport);
