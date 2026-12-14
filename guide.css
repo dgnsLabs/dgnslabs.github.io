@@ -45,6 +45,16 @@ figure img { display: block; max-width: 100%; height: auto; border: 1px solid #d
 figcaption { margin-top: .4rem; font-size: .875rem; color: #5e5750; }
 .tip { border-left: 3px solid #d75b34; padding-left: .8rem; color: #514a44; }
 .tool-link { display: inline-block; font-weight: 700; padding-block: .35rem; }
+.guide-links { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
+.guide-page { max-width: 55rem; }
+.guide-page .guide + .guide { margin-top: 1rem; }
+.guide-action {
+  margin-top: .4rem;
+  padding: .55rem 1rem;
+  border-radius: .25rem;
+  background: #8d2d12;
+  color: #fff;
+}
 code { overflow-wrap: anywhere; }
 footer { padding-block: 1.5rem 2rem; font-size: .9rem; }
 @media (max-width: 44rem) {

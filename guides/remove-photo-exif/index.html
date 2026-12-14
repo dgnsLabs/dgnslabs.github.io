@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사진 EXIF 제거 및 GPS 위치 정보 삭제 방법 | Labs Tools</title>
+  <meta name="description" content="JPG·PNG·WebP 사진을 브라우저에서 열어 EXIF의 GPS 위치, 촬영 시각, 기기 정보를 제거하는 방법입니다. 사진에 찍힌 얼굴이나 번호판은 모자이크로 가릴 수 있습니다.">
+  <link rel="canonical" href="https://dgnslabs.github.io/guides/remove-photo-exif/">
+  <link rel="icon" href="/labs-tools/icons/icon-192.png">
+  <link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/">Labs Tools</a>
+      <a href="/labs-tools/">도구 모음 열기</a>
+    </div>
+  </header>
+  <main id="main" class="shell guide-page">
+    <header class="intro">
+      <h1>사진 EXIF를 제거하고 GPS 위치 정보를 삭제하는 방법</h1>
+      <p>EXIF는 사진 파일에 기록되는 촬영 정보입니다. 설정과 기기에 따라 GPS 위치, 촬영 시각, 카메라 모델이 포함될 수 있습니다. 사진을 공유하기 전에 브라우저에서 EXIF가 제거된 사본을 저장할 수 있습니다.</p>
+      <a class="tool-link guide-action" href="/labs-tools/#/tool/exif">사진 EXIF 제거·모자이크 열기</a>
+    </header>
+
+    <section class="guide" aria-labelledby="steps">
+      <h2 id="steps">사진의 EXIF 위치 정보 삭제 순서</h2>
+      <ol>
+        <li><strong>사진 선택</strong>에서 JPG, PNG 또는 WebP 파일을 엽니다. 사진은 도구 서버에 업로드되지 않습니다.</li>
+        <li>사진에 주소표지, 차량 번호판, 얼굴이 찍혔다면 <strong>모자이크</strong> 또는 <strong>블러</strong>를 선택하고 해당 부분을 칠합니다. 위치 정보만 지우려면 바로 저장해도 됩니다.</li>
+        <li><strong>JPG 저장</strong> 또는 <strong>PNG 저장</strong>을 누릅니다. 도구가 편집한 사진을 새로 그려 저장하면서 원본의 EXIF를 제거합니다. 투명한 영역이 필요하면 PNG를 선택하세요.</li>
+        <li>다운로드한 사본을 열어 필요한 부분이 가려졌는지 확인하고, 공유할 때 그 사본을 선택합니다.</li>
+      </ol>
+    </section>
+
+    <section class="guide" aria-labelledby="visible">
+      <h2 id="visible">파일 속 위치 정보와 사진에 보이는 정보</h2>
+      <p>집에서 찍은 사진의 GPS 좌표는 EXIF를 제거하면 저장한 사본에서 빠집니다. 현관 번호나 도로 표지판은 사진에 그대로 보이므로 공유하기 전에 별도로 가려야 합니다. 글자가 읽히거나 얼굴을 알아볼 수 있으면 가리는 범위를 넓힌 뒤 다시 저장하세요.</p>
+    </section>
+
+    <section class="guide" aria-labelledby="copy">
+      <h2 id="copy">저장 전 확인할 점</h2>
+      <p>원본은 그대로 남습니다. 도구는 긴 변이 4,096픽셀보다 큰 사진을 비율에 맞춰 줄여서 저장하므로, 고해상도 원본이 필요하다면 따로 보관하세요.</p>
+    </section>
+  </main>
+  <footer class="shell"><a href="/">전체 사용 가이드</a></footer>
+</body>
+</html>

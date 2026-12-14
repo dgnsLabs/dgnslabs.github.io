@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>동영상 720p MP4·400MB 이하 변환 방법 | Labs Tools</title>
+  <meta name="description" content="동영상을 1280×720 MP4·400MB 이하 업로드 규격에 맞추는 방법입니다. 브라우저에서 변환하고, 목표 용량과 결과를 확인한 뒤 MP4로 저장하세요.">
+  <link rel="canonical" href="https://dgnslabs.github.io/guides/vod-720p-400mb/">
+  <link rel="icon" href="/labs-tools/icons/icon-192.png">
+  <link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell">
+      <a class="brand" href="/">Labs Tools</a>
+      <a href="/labs-tools/">도구 모음 열기</a>
+    </div>
+  </header>
+  <main id="main" class="shell guide-page">
+    <header class="intro">
+      <h1>동영상을 720p MP4·400MB 이하로 변환하는 방법</h1>
+      <p>업로드 화면이 HD 720p MP4와 400MB 이하 파일을 요구한다면 VOD 규격 변환을 사용하세요. 영상은 서버에 업로드하지 않고 브라우저에서 처리합니다. 출력 화면 크기는 1280×720이며, 세로 영상처럼 비율이 다른 원본은 잘리지 않도록 검은 여백을 채웁니다.</p>
+      <a class="tool-link guide-action" href="/labs-tools/#/tool/vod">VOD 규격 변환 열기</a>
+    </header>
+
+    <section class="guide" aria-labelledby="steps">
+      <h2 id="steps">720p MP4 변환 순서</h2>
+      <ol>
+        <li><strong>영상 선택</strong>에서 MP4, MOV 또는 WebM 파일을 고릅니다.</li>
+        <li>제출 상한이 400MB라면 <strong>자동</strong> 설정으로 <strong>변환 시작</strong>을 누릅니다. 제출처가 30MB처럼 더 낮은 상한을 요구하면 <strong>변환 설정 → 목표 용량 직접 입력</strong>에서 지정합니다.</li>
+        <li>결과에서 <strong>업로드 규격 통과</strong>와 실제 파일 크기를 확인합니다. 목표 용량을 지정했다면 <strong>목표 용량 충족</strong> 여부도 확인합니다.</li>
+        <li>미리보기에서 화면과 소리를 확인한 뒤 <strong>MP4 저장</strong>을 누릅니다. 원본이 규격과 용량 조건을 충족하면 <strong>변환 없이 저장</strong>이 표시될 수 있습니다.</li>
+      </ol>
+    </section>
+
+    <section class="guide featured" aria-labelledby="result">
+      <div>
+        <h2 id="result">결과가 목표 용량을 넘었을 때</h2>
+        <p>400MB는 400,000,000바이트입니다. 예를 들어 목표를 30MB로 설정했는데 결과가 34MB라면, 도구의 400MB 규격을 통과해도 제출처의 30MB 제한은 초과합니다.</p>
+        <p><strong>설정 조정</strong>에서 목표 용량을 더 낮춰 다시 변환하거나, 영상 길이를 줄인 뒤 다시 시도하세요. 원본보다 커지는 것을 피하고 싶다면 <strong>원본 크기를 목표로</strong>를 선택하고 결과 크기를 확인하세요.</p>
+      </div>
+      <figure>
+        <img src="/assets/vod-result.png" width="428" height="446" alt="원본과 결과 용량, 업로드 규격 통과 여부, MP4 저장을 보여 주는 변환 화면" loading="lazy">
+        <figcaption>합성 테스트 영상으로 확인한 변환 결과</figcaption>
+      </figure>
+    </section>
+
+    <section class="guide" aria-labelledby="offline">
+      <h2 id="offline">첫 변환이 느리거나 오프라인일 때</h2>
+      <p>기본 변환 방식은 처음 사용할 때 인터넷에 연결해 변환 파일을 받아야 합니다. 오프라인에서 작업하기 전에는 도구 화면에 기본 변환 파일이 저장됐다는 안내가 표시되는지 확인하세요. 긴 영상은 변환하는 동안 탭을 열어 두고, 휴대폰에서 반복해서 실패하면 PC에서 같은 주소를 열어 변환할 수 있습니다.</p>
+    </section>
+  </main>
+  <footer class="shell"><a href="/">전체 사용 가이드</a></footer>
+</body>
+</html>
